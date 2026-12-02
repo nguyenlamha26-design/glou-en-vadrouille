@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glou en vadrouille — Trouve ta prochaine destination de vacances</title>
+  <meta name="description" content="Choisis ta prochaine destination selon tes intérêts, ton budget, ton passeport et la saison : classements, photos, visas, météo et taux de change en direct.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..700&family=Nunito:wght@400;600;700;800&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="evitement" href="#classement">Aller au classement</a>
+
+  <header class="entete">
+    <a class="marque" href="#haut">
+      <span class="marque-glou" data-glou-mini></span>
+      <span>Glou <em>en vadrouille</em></span>
+    </a>
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="#profil">Mon profil</a>
+      <a href="#classement">Mon classement</a>
+      <a href="#palmares">Palmarès</a>
+      <a href="#comparer">Comparer <span class="pastille" data-nb-comparer hidden>0</span></a>
+    </nav>
+    <button class="btn-valise" data-ouvrir-valise aria-label="Ma valise et mon passeport de rêve">
+      🧳 <span data-nb-valise>0</span> · 🛂 <span data-nb-tampons>0</span>/40
+    </button>
+  </header>
+
+  <main id="haut">
+    <section class="hero">
+      <div class="etoiles" aria-hidden="true"></div>
+      <svg class="arc" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 280 Q600 -120 1220 260"/></svg>
+      <div class="hero-texte">
+        <p class="surtitre">Le guide gourmand des voyageurs curieux</p>
+        <h1>Où part-on, <span>Glou</span>&nbsp;?</h1>
+        <p class="slogan">Tes intérêts, ton budget, ton passeport, ta saison : Glou compare 40 destinations et te sert le classement qui te ressemble.</p>
+        <div class="hero-actions">
+          <button class="btn btn-or" data-ouvrir-quiz>🎲 Faire le quiz avec Glou</button>
+          <a class="btn btn-fantome" href="#classement">Voir mon classement</a>
+          <button class="btn btn-fantome" data-surprise>✨ Surprends-moi</button>
+        </div>
+        <ul class="hero-chiffres">
+          <li><strong>40</strong> destinations</li>
+          <li><strong>6</strong> passeports</li>
+          <li><strong>8</strong> centres d’intérêt</li>
+          <li><strong>en direct</strong> météo, taux, photos</li>
+        </ul>
+      </div>
+      <div class="hero-glou" data-glou-hero aria-hidden="true"></div>
+      <p class="direct" data-direct aria-live="polite">⏳ Glou va chercher les données du jour…</p>
+    </section>
+
+    <section id="profil" class="bloc" aria-labelledby="titre-profil">
+      <div class="bloc-tete">
+        <h2 id="titre-profil"><span class="num">1</span> Mon profil de voyageur</h2>
+        <p>Chaque réglage change le classement tout de suite.</p>
+      </div>
+      <div class="profil">
+        <fieldset class="champ champ-large">
+          <legend>Mon passeport</legend>
+          <div class="choix-passeport" data-passeports></div>
+        </fieldset>
+        <label class="champ">
+          <span class="etiquette">Je pars de</span>
+          <select data-depart></select>
+        </label>
+        <label class="champ">
+          <span class="etiquette">Ma devise</span>
+          <select data-devise></select>
+        </label>
+        <label class="champ">
+          <span class="etiquette">Quand ?</span>
+          <select data-mois></select>
+        </label>
+        <label class="champ">
+          <span class="etiquette">Durée : <strong data-jours-val></strong></span>
+          <input type="range" min="3" max="30" step="1" data-jours>
+        </label>
+        <label class="champ champ-large">
+          <span class="etiquette">Budget sur place, par jour et par personne : <strong data-budget-val></strong></span>
+          <input type="range" min="20" max="400" step="5" data-budget>
+          <span class="aide">Hébergement, repas, transports locaux et activités (sans le billet d’avion).</span>
+        </label>
+        <fieldset class="champ champ-large">
+          <legend>Ce qui me fait vibrer <span class="aide">(choisis-en autant que tu veux)</span></legend>
+          <div class="puces" data-interets></div>
+        </fieldset>
+        <fieldset class="champ champ-large">
+          <legend>Mes exigences</legend>
+          <div class="puces" data-filtres></div>
+        </fieldset>
+      </div>
+    </section>
+
+    <section id="classement" class="bloc" aria-labelledby="titre-classement">
+      <div class="bloc-tete">
+        <h2 id="titre-classement"><span class="num">2</span> Mon classement personnalisé</h2>
+        <p data-resume-classement></p>
+      </div>
+      <div class="podium" data-podium></div>
+      <ol class="grille" data-grille></ol>
+      <div class="centre"><button class="btn btn-choco" data-voir-plus hidden>Voir plus de destinations</button></div>
+    </section>
+
+    <section id="palmares" class="bloc" aria-labelledby="titre-palmares">
+      <div class="bloc-tete">
+        <h2 id="titre-palmares"><span class="num">3</span> Les palmarès de Glou</h2>
+        <p>Les classements par thème, recalculés avec ton passeport, ta ville de départ et ton mois.</p>
+      </div>
+      <div class="onglets" role="tablist" data-onglets></div>
+      <div class="palmares" data-palmares role="tabpanel"></div>
+    </section>
+
+    <section id="comparer" class="bloc" aria-labelledby="titre-comparer">
+      <div class="bloc-tete">
+        <h2 id="titre-comparer"><span class="num">4</span> Comparer côte à côte</h2>
+        <p>Ajoute jusqu’à 3 destinations avec le bouton ⇄ sur les cartes.</p>
+      </div>
+      <div class="comparateur" data-comparateur></div>
+    </section>
+
+    <section class="bloc apprendre" aria-labelledby="titre-apprendre">
+      <div class="bloc-tete">
+        <h2 id="titre-apprendre"><span class="num">5</span> Le petit lexique du voyageur</h2>
+        <p>Ce qu’il faut savoir avant de choisir.</p>
+      </div>
+      <div class="lexique" data-lexique></div>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <p><strong>D’où viennent les données ?</strong> Photos, résumés et liens : <a href="https://fr.wikipedia.org" target="_blank" rel="noopener">Wikipédia</a> (CC BY-SA) ·
+      Fiches pays : <a href="https://restcountries.com" target="_blank" rel="noopener">REST Countries</a> ·
+      Météo : <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) ·
+      <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>.
+      Budgets, saisons, visas, intérêts et conseils : rédigés par l’équipe de Glou.</p>
+    <p class="avertissement">⚠️ Les règles de visa et les avis de sécurité changent souvent. Ce site sert à apprendre et à comparer : vérifiez toujours sur le site officiel de votre gouvernement (lien dans chaque fiche) avant de réserver.</p>
+  </footer>
+
+  <dialog class="fiche" data-dlg-fiche aria-labelledby="fiche-titre"></dialog>
+  <dialog class="quiz" data-dlg-quiz aria-label="Quiz de Glou"></dialog>
+  <dialog class="valise" data-dlg-valise aria-label="Ma valise"></dialog>
+
+  <div class="glou-zone" data-glou hidden></div>
+  <div class="toast" data-toast role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

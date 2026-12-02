@@ -1,0 +1,653 @@
+import { DESTINATIONS, INTERETS, REGIONS, DEPARTS, PASSEPORTS, DEVISES, STATUTS_VISA, visaPour, MOIS, VIGILANCE } from './donnees.js';
+import * as src from './sources.js';
+import { Mascotte, svgGlou } from './mascotte.js';
+
+// ---------- Outils ----------
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const drapeau = iso => String.fromCodePoint(...[...iso].map(c => 127397 + c.charCodeAt(0)));
+const parId = Object.fromEntries(DESTINATIONS.map(d => [d.id, d]));
+const nombre = n => new Intl.NumberFormat('fr-CA').format(n);
+const wikiLien = t => 'https://fr.wikipedia.org/wiki/' + encodeURIComponent(t.replace(/ /g, '_'));
+
+// ---------- État (mémorisé dans le navigateur) ----------
+const DEFAUT = { passeport: 'CA', depart: 'montreal', devise: 'CAD', mois: new Date().getMonth(), jours: 10, budget: 100,
+  interets: [], filtres: [], valise: [], comparer: [], tampons: [] };
+let etat;
+try { etat = { ...DEFAUT, ...JSON.parse(localStorage.getItem('glou-etat') || '{}') }; } catch { etat = { ...DEFAUT }; }
+const sauver = () => { try { localStorage.setItem('glou-etat', JSON.stringify(etat)); } catch { /* privé */ } };
+
+const live = { rates: null, ratesMaj: null, pays: {}, photos: {}, meteo: {}, meteoQuand: null, erreurs: [] };
+
+// ---------- Argent ----------
+const tauxDe = cur => live.rates?.[cur] ?? DEVISES[cur]?.secours ?? null;
+function argent(usd, cur = etat.devise) {
+  let v = usd * tauxDe(cur);
+  v = cur === 'VND' ? Math.round(v / 10000) * 10000 : v > 1000 ? Math.round(v / 10) * 10 : Math.round(v);
+  return new Intl.NumberFormat('fr-CA', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(v);
+}
+
+// ---------- Trajet ----------
+function km(a, b) {
+  const R = 6371, r = x => x * Math.PI / 180;
+  const dLat = r(b.lat - a.lat), dLon = r(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+}
+function trajet(d) {
+  const k = km(DEPARTS[etat.depart], d);
+  if (k < 400) return { km: k, h: 0, prix: 0, texte: 'Train ou voiture' };
+  let h = k / 800 + .8;
+  if (k > 7500) h += 2; // escale probable
+  const prix = Math.round((140 + k * .085) / 50) * 50; // aller-retour, ordre de grandeur en USD
+  return { km: k, h, prix, texte: `≈ ${h < 10 ? h.toFixed(1).replace('.', ',') : Math.round(h)} h de vol` };
+}
+
+// ---------- Calcul du classement ----------
+const POIDS = { interets: .36, budget: .2, saison: .16, visa: .1, vol: .1, securite: .08 };
+const FILTRES = [
+  { id: 'visa', label: 'Sans visa à demander', emoji: '🛂', ok: e => ['H', 'L', 'A'].includes(e.v.code) },
+  { id: 'budget', label: 'Dans mon budget', emoji: '💰', ok: e => etat.budget >= e.d.budget[0] },
+  { id: 'saison', label: 'Bonne saison', emoji: '🌞', ok: e => e.d.mois[etat.mois] !== '-' },
+  { id: 'vol', label: 'Moins de 8 h de vol', emoji: '✈️', ok: e => e.vol.h <= 8 },
+  { id: 'fr', label: 'On y parle français', emoji: '🥐', ok: e => e.d.fr >= 1 },
+  { id: 'prudence', label: 'Sans zone à éviter', emoji: '🛟', ok: e => e.d.vig < 3 },
+];
+
+function evaluer(d) {
+  const v = visaPour(d.id, etat.passeport);
+  const vol = trajet(d);
+  const s = {};
+  const idx = etat.interets.map(id => INTERETS.findIndex(i => i.id === id));
+  s.interets = idx.length ? idx.reduce((a, i) => a + d.int[i], 0) / idx.length / 5 : d.int.reduce((a, b) => a + b, 0) / 40;
+  const [r, c] = d.budget, B = etat.budget;
+  s.budget = B >= c ? 1 : B >= r ? .65 + .35 * (B - r) / (c - r) : .65 * Math.pow(B / r, 2.2);
+  const m = d.mois[etat.mois];
+  s.saison = m === 'B' ? 1 : m === 'o' ? .6 : .15;
+  s.visa = v.facilite;
+  s.vol = vol.h === 0 ? 1 : Math.max(.15, 1 - vol.km / 17000) * (1 - Math.min(.5, (vol.h * 2) / (etat.jours * 24) * 3));
+  s.securite = { 1: 1, 2: .82, 3: .5 }[d.vig];
+  const score = Object.entries(POIDS).reduce((a, [k, w]) => a + w * s[k], 0);
+  const e = { d, v, vol, s, score, match: Math.round(score * 100) };
+  e.visible = etat.filtres.every(f => FILTRES.find(x => x.id === f).ok(e));
+  return e;
+}
+const classement = () => DESTINATIONS.map(evaluer).sort((a, b) => b.score - a.score);
+
+function raisons(e) {
+  const out = [];
+  const choisis = etat.interets.map(id => INTERETS.findIndex(i => i.id === id)).filter(i => e.d.int[i] >= 4)
+    .sort((a, b) => e.d.int[b] - e.d.int[a]).slice(0, 2);
+  (choisis.length ? choisis : e.d.int.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]))
+    .forEach(i => out.push(['bon', `${INTERETS[i].emoji} ${INTERETS[i].label}`]));
+  const m = e.d.mois[etat.mois];
+  if (m === 'B') out.push(['bon', `🌞 Idéal en ${MOIS[etat.mois]}`]);
+  else if (m === '-') out.push(['mauvais', `🌧️ Pas idéal en ${MOIS[etat.mois]}`]);
+  if (e.s.budget >= .99) out.push(['bon', '💰 Dans ton budget']);
+  else if (e.s.budget < .5) out.push(['mauvais', '💸 Au-dessus de ton budget']);
+  if (e.d.fr >= 1) out.push(['bon', '🥐 Francophone']);
+  return out.slice(0, 4);
+}
+
+// ---------- Rendu : profil ----------
+function rendreProfil() {
+  $('[data-passeports]').innerHTML = PASSEPORTS.map(p => `
+    <button type="button" class="passeport ${p.id === etat.passeport ? 'actif' : ''}" data-passeport="${p.id}" aria-pressed="${p.id === etat.passeport}">
+      <span class="pp-drapeau">${p.drapeau}</span><span>${p.nom}</span></button>`).join('');
+  $('[data-depart]').innerHTML = Object.entries(DEPARTS).map(([id, v]) => `<option value="${id}" ${id === etat.depart ? 'selected' : ''}>${v.nom}</option>`).join('');
+  $('[data-devise]').innerHTML = Object.entries(DEVISES).map(([id, v]) => `<option value="${id}" ${id === etat.devise ? 'selected' : ''}>${id} — ${v.nom}</option>`).join('');
+  $('[data-mois]').innerHTML = MOIS.map((m, i) => `<option value="${i}" ${i === etat.mois ? 'selected' : ''}>En ${m}</option>`).join('');
+  $('[data-jours]').value = etat.jours;
+  $('[data-budget]').value = etat.budget;
+  $('[data-interets]').innerHTML = INTERETS.map(i => `
+    <button type="button" class="puce ${etat.interets.includes(i.id) ? 'actif' : ''}" data-interet="${i.id}" aria-pressed="${etat.interets.includes(i.id)}">${i.emoji} ${i.label}</button>`).join('');
+  $('[data-filtres]').innerHTML = FILTRES.map(f => `
+    <button type="button" class="puce filtre ${etat.filtres.includes(f.id) ? 'actif' : ''}" data-filtre="${f.id}" aria-pressed="${etat.filtres.includes(f.id)}">${f.emoji} ${f.label}</button>`).join('');
+  rendreValeurs();
+}
+function rendreValeurs() {
+  $('[data-jours-val]').textContent = `${etat.jours} jours`;
+  const niveau = etat.budget < 50 ? 'sac à dos' : etat.budget < 110 ? 'futé' : etat.budget < 200 ? 'confort' : 'grand luxe';
+  $('[data-budget-val]').textContent = `${argent(etat.budget)} (${niveau})`;
+}
+
+// ---------- Rendu : cartes ----------
+function photoDe(d) { return live.photos[d.photo]?.img || null; }
+function imageHtml(d, classe = '') {
+  const img = photoDe(d);
+  return img
+    ? `<img class="${classe}" src="${esc(img)}" alt="${esc(d.photo)}, ${esc(d.nom)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'sans-photo',textContent:'${drapeau(d.iso)}'}))">`
+    : `<span class="sans-photo ${classe}" aria-hidden="true">${drapeau(d.iso)}</span>`;
+}
+function meteoHtml(d) {
+  const m = live.meteo[d.id];
+  if (!m) return '';
+  const [ic, txt] = src.temps(m.code);
+  return `<span class="meteo" title="Maintenant à ${esc(d.ville)} : ${txt}">${m.jour === 0 && m.code <= 2 ? '🌙' : ic} ${m.t}°</span>`;
+}
+function carteHtml(e, rang, grand = false) {
+  const { d, v, vol } = e;
+  const total = [d.budget[0] * etat.jours, d.budget[1] * etat.jours];
+  const dansValise = etat.valise.includes(d.id), compare = etat.comparer.includes(d.id);
+  return `
+  <li class="carte ${grand ? 'grand' : ''} ${rang <= 3 ? 'medaille-' + rang : ''}" style="--c:${REGIONS[d.region].couleur}">
+    <div class="carte-photo">
+      ${imageHtml(d)}
+      <span class="rang" aria-label="Rang ${rang}">${rang <= 3 ? ['🥇', '🥈', '🥉'][rang - 1] : '#' + rang}</span>
+      <span class="match" title="Correspondance avec ton profil"><strong>${e.match}</strong> %</span>
+      ${meteoHtml(d)}
+      ${etat.tampons.includes(d.id) ? '<span class="tampon-mini" title="Déjà tamponné dans ton passeport">🛂</span>' : ''}
+    </div>
+    <div class="carte-corps">
+      <h3><span class="drapeau">${drapeau(d.iso)}</span> ${esc(d.nom)}</h3>
+      <p class="lieu">${esc(d.ville)} · ${REGIONS[d.region].nom}</p>
+      <p class="pitch">${esc(d.pitch)}</p>
+      <ul class="raisons">${raisons(e).map(([c, t]) => `<li class="${c}">${t}</li>`).join('')}</ul>
+      <dl class="chiffres">
+        <div><dt>Sur place (${etat.jours} j)</dt><dd>${argent(total[0])} – ${argent(total[1])}</dd></div>
+        <div><dt>Trajet</dt><dd>${vol.h ? `${vol.texte.replace('≈ ', '')} · ≈ ${argent(vol.prix)}` : vol.texte}</dd></div>
+        <div><dt>Visa ${PASSEPORTS.find(p => p.id === etat.passeport).drapeau}</dt><dd><span class="pill ${v.classe}">${v.emoji} ${v.label}</span></dd></div>
+      </dl>
+      <div class="actions">
+        <button class="btn btn-or petit" data-fiche="${d.id}">Voir la fiche</button>
+        <button class="icone ${dansValise ? 'actif' : ''}" data-valise="${d.id}" aria-pressed="${dansValise}" title="${dansValise ? 'Retirer de' : 'Ajouter à'} ma valise">${dansValise ? '❤️' : '♡'}</button>
+        <button class="icone ${compare ? 'actif' : ''}" data-comparer="${d.id}" aria-pressed="${compare}" title="Comparer">⇄</button>
+      </div>
+    </div>
+  </li>`;
+}
+
+let combien = 12;
+function rendreClassement() {
+  const tous = classement();
+  const liste = tous.filter(e => e.visible);
+  const caches = tous.length - liste.length;
+  const p = PASSEPORTS.find(x => x.id === etat.passeport);
+  $('[data-resume-classement]').innerHTML = liste.length
+    ? `Passeport ${p.drapeau} ${p.nom}, départ de ${DEPARTS[etat.depart].nom}, ${etat.jours} jours en ${MOIS[etat.mois]}${etat.interets.length ? ', pour : ' + etat.interets.map(i => INTERETS.find(x => x.id === i).label.toLowerCase()).join(', ') : ''}.`
+      + (caches ? ` <span class="note">${caches} destination${caches > 1 ? 's' : ''} masquée${caches > 1 ? 's' : ''} par tes exigences.</span>` : '')
+    : '';
+  if (!liste.length) {
+    $('[data-podium]').innerHTML = `<div class="vide">${svgGlou()}<p>Oups, aucune destination ne passe toutes tes exigences. Retire un filtre ou augmente un peu le budget !</p></div>`;
+    $('[data-grille]').innerHTML = ''; $('[data-voir-plus]').hidden = true; return;
+  }
+  $('[data-podium]').innerHTML = `<ol class="podium-liste">${liste.slice(0, 3).map((e, i) => carteHtml(e, i + 1, true)).join('')}</ol>`;
+  $('[data-grille]').innerHTML = liste.slice(3, combien).map((e, i) => carteHtml(e, i + 4)).join('');
+  $('[data-voir-plus]').hidden = liste.length <= combien;
+  $('[data-voir-plus]').textContent = `Voir les ${liste.length - combien} autres destinations`;
+}
+
+// ---------- Palmarès ----------
+let ongletActif = 'budget';
+function palmaresListe() {
+  const m = MOIS[etat.mois];
+  const base = [
+    { id: 'budget', emoji: '💰', label: 'Petit budget', val: e => -e.d.budget[0], aff: e => `dès ${argent(e.d.budget[0])} / jour` },
+    { id: 'visa', emoji: '🛂', label: 'Sans visa pour toi', filtre: e => ['H', 'L', 'A'].includes(e.v.code), val: e => e.score, aff: e => `${e.v.emoji} ${e.v.label}` },
+    { id: 'saison', emoji: '🌞', label: `Parfait en ${m}`, filtre: e => e.d.mois[etat.mois] === 'B', val: e => e.score, aff: e => `${e.match} % pour toi` },
+    { id: 'vol', emoji: '✈️', label: 'Au plus près', val: e => -e.vol.km, aff: e => `${nombre(e.vol.km)} km · ${e.vol.texte}` },
+    { id: 'chaud', emoji: '🌡️', label: 'Chaud en ce moment', filtre: e => live.meteo[e.d.id], val: e => live.meteo[e.d.id].t, aff: e => `${src.temps(live.meteo[e.d.id].code)[0]} ${live.meteo[e.d.id].t} °C à ${e.d.ville}` },
+    { id: 'fr', emoji: '🥐', label: 'En français', filtre: e => e.d.fr >= 1, val: e => e.d.fr * 10 + e.score, aff: e => e.d.fr === 2 ? 'Langue officielle' : 'Très répandu' },
+  ];
+  const parInteret = INTERETS.map((it, i) => ({ id: 'int-' + it.id, emoji: it.emoji, label: it.label,
+    val: e => e.d.int[i] * 10 + e.s.saison * 2 + e.score, aff: e => '★'.repeat(e.d.int[i]) + '☆'.repeat(5 - e.d.int[i]) }));
+  return [...base.slice(0, 1), ...parInteret.slice(0, 4), ...base.slice(1), ...parInteret.slice(4)];
+}
+function rendrePalmares() {
+  const themes = palmaresListe();
+  if (!themes.find(t => t.id === ongletActif)) ongletActif = themes[0].id;
+  $('[data-onglets]').innerHTML = themes.map(t => `<button role="tab" class="onglet ${t.id === ongletActif ? 'actif' : ''}" aria-selected="${t.id === ongletActif}" data-onglet="${t.id}">${t.emoji} ${t.label}</button>`).join('');
+  const t = themes.find(x => x.id === ongletActif);
+  const liste = classement().filter(e => !t.filtre || t.filtre(e)).sort((a, b) => t.val(b) - t.val(a)).slice(0, 10);
+  if (!liste.length) { $('[data-palmares]').innerHTML = '<p class="vide-petit">Rien pour l’instant ici (les données en direct arrivent peut-être encore).</p>'; return; }
+  const vals = liste.map(t.val), max = Math.max(...vals), min = Math.min(...vals);
+  $('[data-palmares]').innerHTML = `<ol class="top10">${liste.map((e, i) => {
+    const largeur = max === min ? 100 : 25 + 75 * (t.val(e) - min) / (max - min);
+    return `<li style="--c:${REGIONS[e.d.region].couleur}">
+      <span class="top-rang">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
+      <span class="top-vignette">${imageHtml(e.d)}</span>
+      <button class="top-nom" data-fiche="${e.d.id}">${drapeau(e.d.iso)} ${esc(e.d.nom)}</button>
+      <span class="top-barre"><span style="width:${largeur}%"></span></span>
+      <span class="top-val">${t.aff(e)}</span>
+    </li>`;
+  }).join('')}</ol>`;
+}
+
+// ---------- Comparateur ----------
+function rendreComparateur() {
+  const n = etat.comparer.length;
+  const pastille = $('[data-nb-comparer]');
+  pastille.hidden = !n; pastille.textContent = n;
+  if (!n) {
+    $('[data-comparateur]').innerHTML = `<p class="vide-petit">Aucune destination à comparer pour l’instant. Clique sur ⇄ sur une carte.</p>`;
+    return;
+  }
+  const es = etat.comparer.map(id => evaluer(parId[id]));
+  const meilleur = (f, plusGrand = true) => { const v = es.map(f); const b = plusGrand ? Math.max(...v) : Math.min(...v); return v.map(x => x === b && es.length > 1); };
+  const lignes = [
+    ['Correspondance', es.map(e => `<strong>${e.match} %</strong>`), meilleur(e => e.match)],
+    [`Sur place (${etat.jours} j)`, es.map(e => `${argent(e.d.budget[0] * etat.jours)} – ${argent(e.d.budget[1] * etat.jours)}`), meilleur(e => e.d.budget[0], false)],
+    ['Vol aller-retour', es.map(e => e.vol.h ? `≈ ${argent(e.vol.prix)}<br><small>${e.vol.texte}</small>` : e.vol.texte), meilleur(e => e.vol.km, false)],
+    ['Visa', es.map(e => `<span class="pill ${e.v.classe}">${e.v.emoji} ${e.v.label}</span>`), meilleur(e => e.v.facilite)],
+    [`En ${MOIS[etat.mois]}`, es.map(e => ({ B: '🌞 Idéal', o: '🙂 Possible', '-': '🌧️ À éviter' })[e.d.mois[etat.mois]]), meilleur(e => e.s.saison)],
+    ['Météo maintenant', es.map(e => meteoHtml(e.d) || '—'), es.map(() => false)],
+    ...INTERETS.map((it, i) => [`${it.emoji} ${it.label}`, es.map(e => `<span class="etoiles-note" aria-label="${e.d.int[i]} sur 5">${'★'.repeat(e.d.int[i])}<span>${'★'.repeat(5 - e.d.int[i])}</span></span>`), meilleur(e => e.d.int[i])]),
+    ['Vigilance', es.map(e => `<span class="pill ${VIGILANCE[e.d.vig].classe}">${VIGILANCE[e.d.vig].label}</span>`), meilleur(e => e.d.vig, false)],
+    ['Français', es.map(e => ['Peu parlé', 'Très répandu', 'Langue officielle'][e.d.fr]), meilleur(e => e.d.fr)],
+  ];
+  $('[data-comparateur]').innerHTML = `<div class="table-defile"><table class="comparer">
+    <thead><tr><th></th>${es.map(e => `<th scope="col"><div class="comp-tete">${imageHtml(e.d)}<span>${drapeau(e.d.iso)} ${esc(e.d.nom)}</span>
+      <span class="comp-actions"><button class="lien" data-fiche="${e.d.id}">Fiche</button> · <button class="lien" data-comparer="${e.d.id}">Retirer</button></span></div></th>`).join('')}</tr></thead>
+    <tbody>${lignes.map(([t, vals, best]) => `<tr><th scope="row">${t}</th>${vals.map((v, i) => `<td class="${best[i] ? 'meilleur' : ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+// ---------- Lexique ----------
+function rendreLexique() {
+  const L = [
+    ['🛂', 'Visa', 'Permission d’entrer dans un pays, collée dans le passeport ou envoyée par courriel (e-visa). Certains s’obtiennent à l’aéroport d’arrivée.'],
+    ['📲', 'Autorisation électronique', 'eTA, ESTA, ETA, K-ETA, NZeTA… Ce n’est pas un visa : un formulaire en ligne, payé quelques dollars, souvent accepté en quelques minutes.'],
+    ['🇪🇺', 'Espace Schengen', '29 pays européens sans contrôle aux frontières entre eux. Pour les visiteurs : 90 jours maximum sur toute période de 180 jours, tous pays Schengen confondus.'],
+    ['📅', 'Haute et basse saison', 'La haute saison combine beau temps, foule et prix élevés. Les « saisons intermédiaires » sont souvent le meilleur compromis.'],
+    ['🎒', 'Routard ou confort ?', 'Le budget routard : auberges, cuisine de rue, transports publics. Le budget confort : hôtel 3 étoiles, restaurants, quelques excursions.'],
+    ['🔌', 'Prises électriques', 'Il existe une quinzaine de types de prises (A à O). Glou indique lesquelles dans chaque fiche : prévoyez un adaptateur universel.'],
+    ['🩺', 'Assurance voyage', 'Indispensable : une hospitalisation à l’étranger peut coûter des dizaines de milliers de dollars. Vérifiez aussi les vaccins recommandés.'],
+    ['💸', 'Pourboire', 'Obligatoire en Amérique du Nord, mal vu au Japon : chaque pays a sa règle. Glou te la donne dans chaque fiche.'],
+  ];
+  $('[data-lexique]').innerHTML = L.map(([e, t, x]) => `<article class="mot"><span class="mot-emoji">${e}</span><h3>${t}</h3><p>${x}</p></article>`).join('');
+}
+
+// ---------- Fiche détaillée ----------
+const fiche = $('[data-dlg-fiche]');
+let ficheCourante = null;
+async function ouvrirFiche(id, { historique = true, garderDefilement = false } = {}) {
+  const d = parId[id]; if (!d) return;
+  ficheCourante = id;
+  const defilement = fiche.scrollTop;
+  const e = evaluer(d);
+  const p = PASSEPORTS.find(x => x.id === etat.passeport);
+  const info = live.pays[d.iso];
+  const nouveauTampon = !etat.tampons.includes(id);
+  if (nouveauTampon) { etat.tampons.push(id); sauver(); majCompteurs(); }
+  const monnaie = info?.monnaies?.[0];
+  const conv = monnaie && live.rates?.[monnaie.code] && monnaie.code !== etat.devise
+    ? `1 ${etat.devise} = ${new Intl.NumberFormat('fr-CA', { maximumFractionDigits: monnaie.code === 'VND' || live.rates[monnaie.code] / tauxDe(etat.devise) > 100 ? 0 : 2 }).format(live.rates[monnaie.code] / tauxDe(etat.devise))} ${monnaie.code}` : null;
+  const tot = [d.budget[0] * etat.jours + e.vol.prix, d.budget[1] * etat.jours + e.vol.prix];
+  const lienOfficiel = p.lien(d);
+
+  fiche.innerHTML = `
+  <article class="fiche-contenu" style="--c:${REGIONS[d.region].couleur}">
+    <header class="fiche-banniere">
+      ${imageHtml(d, 'banniere-img')}
+      <div class="fiche-voile"></div>
+      <button class="fermer" data-fermer aria-label="Fermer la fiche">✕</button>
+      <div class="fiche-titre">
+        <p class="lieu">${REGIONS[d.region].nom} · ${esc(d.ville)}</p>
+        <h2 id="fiche-titre"><span class="drapeau">${drapeau(d.iso)}</span> ${esc(d.nom)}</h2>
+        <p class="fiche-badges"><span class="match"><strong>${e.match}</strong> % pour toi</span>${meteoHtml(d)}
+          <button class="icone ${etat.valise.includes(id) ? 'actif' : ''}" data-valise="${id}" title="Ma valise">${etat.valise.includes(id) ? '❤️' : '♡'}</button>
+          <button class="icone ${etat.comparer.includes(id) ? 'actif' : ''}" data-comparer="${id}" title="Comparer">⇄</button>
+          <button class="icone" data-partager="${id}" title="Copier le lien de cette fiche">🔗</button></p>
+      </div>
+      ${nouveauTampon ? `<div class="tampon-anime" aria-hidden="true"><span>${drapeau(d.iso)}</span>${esc(d.nom)}<small>${new Date().toLocaleDateString('fr-CA')}</small></div>` : ''}
+    </header>
+
+    <div class="fiche-corps">
+      <section class="f-bloc f-large">
+        <h3>Pourquoi y aller ?</h3>
+        <p class="f-pitch">${esc(d.pitch)}</p>
+        <div class="f-wiki" data-wiki-pays><p class="charge">Glou feuillette l’encyclopédie…</p></div>
+      </section>
+
+      <section class="f-bloc f-large">
+        <h3>Les incontournables</h3>
+        <div class="galerie" data-galerie>${[d.photo, ...d.lieux].map(() => '<div class="g-carte charge-boite"></div>').join('')}</div>
+      </section>
+
+      <section class="f-bloc">
+        <h3>Ton budget pour ${etat.jours} jours</h3>
+        <table class="budget">
+          <tr><th></th><th>Routard 🎒</th><th>Confort 🛎️</th></tr>
+          <tr><td>Par jour</td><td>${argent(d.budget[0])}</td><td>${argent(d.budget[1])}</td></tr>
+          <tr><td>Sur place</td><td>${argent(d.budget[0] * etat.jours)}</td><td>${argent(d.budget[1] * etat.jours)}</td></tr>
+          <tr><td>Vol A/R ≈</td><td colspan="2">${e.vol.h ? argent(e.vol.prix) + ` <small>(${nombre(e.vol.km)} km depuis ${DEPARTS[etat.depart].nom})</small>` : e.vol.texte}</td></tr>
+          <tr class="total"><td>Total ≈</td><td>${argent(tot[0])}</td><td>${argent(tot[1])}</td></tr>
+        </table>
+        <p class="aide">${conv ? `💱 Taux du jour : <strong>${conv}</strong> (${esc(monnaie.nom)}).` : ''} Le prix du vol est un ordre de grandeur calculé selon la distance : il varie beaucoup selon la date.</p>
+      </section>
+
+      <section class="f-bloc">
+        <h3>Visa avec un passeport ${p.drapeau} ${p.nom}</h3>
+        <p><span class="pill grand ${e.v.classe}">${e.v.emoji} ${e.v.label}</span></p>
+        <p>${esc(e.v.texte)}</p>
+        ${e.v.note ? `<p class="note-visa">📌 ${esc(e.v.note)}</p>` : ''}
+        <p><a class="lien-officiel" href="${esc(lienOfficiel)}" target="_blank" rel="noopener">Vérifier sur ${esc(p.source)} ↗</a></p>
+        <details class="autres-passeports"><summary>Et avec les autres passeports ?</summary>
+          <ul>${PASSEPORTS.map(pp => { const vv = visaPour(id, pp.id); return `<li>${pp.drapeau} ${pp.nom} : <span class="pill ${vv.classe}">${vv.emoji} ${vv.label}</span></li>`; }).join('')}</ul>
+        </details>
+      </section>
+
+      <section class="f-bloc f-large">
+        <h3>Quand partir ?</h3>
+        <ol class="calendrier">${MOIS.map((m, i) => `<li class="m-${{ B: 'ideal', o: 'possible', '-': 'eviter' }[d.mois[i]]} ${i === etat.mois ? 'choisi' : ''}" title="${m} : ${{ B: 'idéal', o: 'possible', '-': 'à éviter' }[d.mois[i]]}"><span>${m.slice(0, 3)}</span></li>`).join('')}</ol>
+        <p class="legende"><span class="m-ideal">Idéal</span><span class="m-possible">Possible</span><span class="m-eviter">À éviter</span> · ton mois est encadré.</p>
+        <h4>Météo des 7 prochains jours à ${esc(d.ville)} <small>(en direct)</small></h4>
+        <div class="previsions" data-previsions><p class="charge">Glou regarde le ciel…</p></div>
+      </section>
+
+      <section class="f-bloc">
+        <h3>Infos express</h3>
+        <dl class="infos">
+          ${info ? `
+          <div><dt>Capitale</dt><dd>${esc(info.capitale)}</dd></div>
+          ${info.population ? `<div><dt>Population</dt><dd>${nombre(info.population)}</dd></div>` : ''}
+          <div><dt>Langues</dt><dd>${esc(info.langues.join(', '))}</dd></div>
+          <div><dt>Monnaie</dt><dd>${esc(info.monnaies.map(m => `${m.nom} (${m.symbole || m.code})`).join(', '))}</dd></div>
+          ${info.fuseaux.length ? `<div><dt>Fuseau${info.fuseaux.length > 1 ? 'x' : ''}</dt><dd>${esc(info.fuseaux.length > 3 ? info.fuseaux[0] + ' … ' + info.fuseaux.at(-1) : info.fuseaux.join(', '))}</dd></div>` : ''}
+          ${info.conduite ? `<div><dt>On roule à</dt><dd>${info.conduite === 'left' ? 'gauche ⬅️' : 'droite ➡️'}</dd></div>` : ''}
+          <div><dt>Indicatif</dt><dd>${esc(info.indicatif)}</dd></div>` : '<div><dt>Fiche pays</dt><dd>en chargement ou indisponible</dd></div>'}
+          <div><dt>Prises</dt><dd>Type ${esc(d.prise)}</dd></div>
+          <div><dt>Pourboire</dt><dd>${esc(d.pourboire)}</dd></div>
+        </dl>
+      </section>
+
+      <section class="f-bloc">
+        <h3>Culture et savoir-vivre</h3>
+        ${d.mot ? `<p class="mot-local"><span>Dis-le comme un local</span><strong>${esc(d.mot[0])}</strong><em>${esc(d.mot[1])}</em></p>` : ''}
+        <h4>À goûter absolument</h4>
+        <ul class="plats">${d.plats.map(pl => `<li><a href="https://fr.wikipedia.org/w/index.php?search=${encodeURIComponent(pl)}" target="_blank" rel="noopener">🍽️ ${esc(pl)}</a></li>`).join('')}</ul>
+        <h4>Les conseils de Glou</h4>
+        <ul class="astuces">${d.astuces.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
+      </section>
+
+      <section class="f-bloc">
+        <h3>Ce qui t’attend</h3>
+        <ul class="barres">${INTERETS.map((it, i) => `<li class="${etat.interets.includes(it.id) ? 'moi' : ''}"><span>${it.emoji} ${it.label}</span><span class="barre"><span style="width:${d.int[i] * 20}%"></span></span><b>${d.int[i]}/5</b></li>`).join('')}</ul>
+        <p><span class="pill ${VIGILANCE[d.vig].classe}">🛟 ${VIGILANCE[d.vig].label}</span> <small>(indicatif)</small></p>
+      </section>
+
+      <section class="f-bloc f-large">
+        <h3>Liens utiles</h3>
+        <ul class="liens">
+          <li><a href="https://fr.wikivoyage.org/wiki/${encodeURIComponent(d.nom.replace(/ /g, '_'))}" target="_blank" rel="noopener">🧭 Guide Wikivoyage</a></li>
+          <li><a href="${wikiLien(d.wiki)}" target="_blank" rel="noopener">📖 Wikipédia</a></li>
+          <li><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.ville + ', ' + d.nom)}" target="_blank" rel="noopener">🗺️ Carte</a></li>
+          <li><a href="https://www.google.com/travel/flights?q=${encodeURIComponent(`Vols de ${DEPARTS[etat.depart].nom} à ${d.ville}`)}" target="_blank" rel="noopener">✈️ Chercher un vol</a></li>
+          <li><a href="${esc(lienOfficiel)}" target="_blank" rel="noopener">🏛️ Conseils officiels aux voyageurs</a></li>
+        </ul>
+      </section>
+    </div>
+  </article>`;
+  if (!fiche.open) fiche.showModal();
+  fiche.scrollTop = garderDefilement ? defilement : 0;
+  if (historique) history.replaceState(null, '', '#fiche=' + id);
+  if (nouveauTampon) { glou?.manger(); glou?.dire(`Coup de tampon ! ${d.nom} entre dans ton passeport de rêve (${etat.tampons.length}/40).${d.mot ? ` Ici, on dit « ${d.mot[0]} ».` : ''}`, { humeur: 'saute' }); }
+
+  // Contenus en direct
+  src.resume(d.wiki).then(r => {
+    const z = $('[data-wiki-pays]', fiche); if (!z) return;
+    z.innerHTML = `<p>${esc(r.texte)}</p><p class="source">Source : <a href="${esc(r.url)}" target="_blank" rel="noopener">Wikipédia, « ${esc(r.titre)} » ↗</a></p>`;
+  }).catch(() => { const z = $('[data-wiki-pays]', fiche); if (z) z.innerHTML = `<p class="source"><a href="${wikiLien(d.wiki)}" target="_blank" rel="noopener">Lire l’article Wikipédia ↗</a></p>`; });
+
+  Promise.allSettled([d.photo, ...d.lieux].map(t => src.resume(t))).then(res => {
+    const g = $('[data-galerie]', fiche); if (!g) return;
+    g.innerHTML = res.map((r, i) => {
+      const t = [d.photo, ...d.lieux][i];
+      if (r.status !== 'fulfilled') return `<a class="g-carte" href="${wikiLien(t)}" target="_blank" rel="noopener"><span class="sans-photo">${drapeau(d.iso)}</span><span class="g-texte"><strong>${esc(t)}</strong></span></a>`;
+      const v = r.value;
+      const court = v.texte.length > 190 ? v.texte.slice(0, v.texte.lastIndexOf(' ', 190)) + '…' : v.texte;
+      return `<a class="g-carte" href="${esc(v.url)}" target="_blank" rel="noopener">
+        ${v.img ? `<img src="${esc(v.img)}" alt="${esc(v.titre)}" loading="lazy" onerror="this.remove()">` : `<span class="sans-photo">${drapeau(d.iso)}</span>`}
+        <span class="g-texte"><strong>${esc(v.titre)}</strong><span>${esc(court)}</span></span></a>`;
+    }).join('');
+  });
+
+  src.meteo7(d).then(jours => {
+    const z = $('[data-previsions]', fiche); if (!z) return;
+    z.innerHTML = jours.map(j => {
+      const [ic, txt] = src.temps(j.code);
+      const date = new Date(j.jour + 'T12:00');
+      return `<div class="jour" title="${txt}"><span>${date.toLocaleDateString('fr-CA', { weekday: 'short' })}</span><b>${ic}</b><span>${j.max}° <small>${j.min}°</small></span>${j.pluie != null ? `<small>💧${j.pluie} %</small>` : ''}</div>`;
+    }).join('');
+  }).catch(() => { const z = $('[data-previsions]', fiche); if (z) z.innerHTML = '<p class="charge">Météo indisponible pour le moment.</p>'; });
+}
+fiche.addEventListener('close', () => history.replaceState(null, '', location.pathname + location.search));
+fiche.addEventListener('click', ev => { if (ev.target === fiche || ev.target.closest('[data-fermer]')) fiche.close(); });
+
+// ---------- Quiz ----------
+const quiz = $('[data-dlg-quiz]');
+const QUESTIONS = [
+  { q: 'Ferme les yeux. Tu te vois où ?', multi: true, cle: 'interets', options: [
+    ['plage', '🏖️ Les pieds dans le sable'], ['nature', '🏔️ En haut d’une montagne'], ['culture', '🏛️ Dans un temple ou un musée'],
+    ['gastro', '🍜 Attablé dans un marché'], ['aventure', '🧗 En pleine aventure'], ['ville', '🌆 Dans une ville qui bouge'], ['detente', '🧘 Dans un hamac']] },
+  { q: 'Tu voyages avec qui ?', cle: 'famille', options: [['solo', '🙋 Seul ou entre amis'], ['couple', '💑 En amoureux'], ['famille', '👨‍👩‍👧 En famille, avec les enfants']] },
+  { q: 'Côté budget, tu es plutôt…', cle: 'budget', options: [[45, '🎒 Sac à dos et cuisine de rue'], [100, '🙂 Futé mais confortable'], [180, '🛎️ Confort avant tout'], [320, '💎 On ne compte pas']] },
+  { q: 'Tu pars quand ?', cle: 'mois', options: MOIS.map((m, i) => [i, m[0].toUpperCase() + m.slice(1)]), grille: true },
+  { q: 'Pour combien de temps ?', cle: 'jours', options: [[5, '⚡ Une escapade (5 jours)'], [10, '🗓️ 10 jours'], [16, '🌍 Deux semaines et plus'], [28, '🎒 Un mois ou plus']] },
+  { q: 'La paperasse, ça te dérange ?', cle: 'visa', options: [['non', '😎 Pas du tout'], ['oui', '🙈 Je préfère éviter les visas']] },
+];
+let reponses = {}, etape = 0;
+function rendreQuiz() {
+  const Q = QUESTIONS[etape];
+  const choisis = reponses[Q.cle] || (Q.multi ? [] : null);
+  quiz.innerHTML = `
+    <div class="quiz-contenu">
+      <button class="fermer" data-fermer-quiz aria-label="Fermer le quiz">✕</button>
+      <div class="quiz-glou">${svgGlou()}</div>
+      <p class="quiz-etape">Question ${etape + 1} sur ${QUESTIONS.length}</p>
+      <div class="quiz-progres"><span style="width:${(etape / QUESTIONS.length) * 100}%"></span></div>
+      <h2>${Q.q}</h2>
+      ${Q.multi ? '<p class="aide">Plusieurs réponses possibles.</p>' : ''}
+      <div class="quiz-options ${Q.grille ? 'grille-mois' : ''}">
+        ${Q.options.map(([v, t]) => `<button class="quiz-option ${Q.multi ? (choisis.includes(v) ? 'actif' : '') : choisis === v ? 'actif' : ''}" data-rep="${esc(String(v))}">${t}</button>`).join('')}
+      </div>
+      <div class="quiz-nav">
+        ${etape ? '<button class="btn btn-fantome-clair" data-quiz-prec>← Retour</button>' : '<span></span>'}
+        ${Q.multi ? `<button class="btn btn-or" data-quiz-suiv ${choisis.length ? '' : 'disabled'}>Suivant →</button>` : ''}
+      </div>
+    </div>`;
+}
+function ouvrirQuiz() { reponses = {}; etape = 0; rendreQuiz(); quiz.showModal(); }
+quiz.addEventListener('click', ev => {
+  if (ev.target === quiz || ev.target.closest('[data-fermer-quiz]')) return quiz.close();
+  const Q = QUESTIONS[etape];
+  const b = ev.target.closest('[data-rep]');
+  if (b) {
+    const brut = b.dataset.rep;
+    const v = typeof Q.options[0][0] === 'number' ? Number(brut) : brut;
+    if (Q.multi) {
+      const l = reponses[Q.cle] || [];
+      reponses[Q.cle] = l.includes(v) ? l.filter(x => x !== v) : [...l, v];
+      rendreQuiz();
+    } else { reponses[Q.cle] = v; suivant(); }
+    return;
+  }
+  if (ev.target.closest('[data-quiz-suiv]')) suivant();
+  if (ev.target.closest('[data-quiz-prec]')) { etape--; rendreQuiz(); }
+});
+function suivant() {
+  if (etape < QUESTIONS.length - 1) { etape++; rendreQuiz(); return; }
+  etat.interets = [...(reponses.interets || [])];
+  if (reponses.famille === 'famille') etat.interets.push('famille');
+  if (reponses.famille === 'couple' && !etat.interets.includes('detente')) etat.interets.push('detente');
+  etat.budget = reponses.budget; etat.mois = reponses.mois; etat.jours = reponses.jours;
+  etat.filtres = reponses.visa === 'oui' ? ['visa'] : [];
+  quiz.close(); toutRendre();
+  const top = classement().filter(e => e.visible)[0];
+  $('#classement').scrollIntoView({ behavior: 'smooth' });
+  if (top) glou?.dire(`Verdict de Glou : ${top.d.nom} ${drapeau(top.d.iso)}, à ${top.match} % ! Regarde le podium.`, { humeur: 'saute', actions: [{ label: 'Voir la fiche', fn: () => ouvrirFiche(top.d.id) }] });
+}
+
+// ---------- Valise et passeport de rêve ----------
+const valise = $('[data-dlg-valise]');
+function ouvrirValise() {
+  const favoris = etat.valise.map(id => evaluer(parId[id])).sort((a, b) => b.score - a.score);
+  valise.innerHTML = `
+    <div class="valise-contenu">
+      <button class="fermer" data-fermer-valise aria-label="Fermer">✕</button>
+      <h2>🧳 Ma valise</h2>
+      ${favoris.length ? `<ul class="favoris">${favoris.map(e => `<li><span class="fav-img">${imageHtml(e.d)}</span>
+        <button class="lien fav-nom" data-fiche="${e.d.id}">${drapeau(e.d.iso)} ${esc(e.d.nom)}</button><span class="match"><strong>${e.match}</strong> %</span>
+        <button class="icone actif" data-valise="${e.d.id}" title="Retirer">❤️</button></li>`).join('')}</ul>
+        <p><button class="btn btn-choco petit" data-tout-comparer>⇄ Comparer mes 3 favoris</button></p>`
+        : '<p class="vide-petit">Ta valise est vide. Clique sur 🤍 pour garder une destination.</p>'}
+      <h2>🛂 Mon passeport de rêve <small>${etat.tampons.length}/40</small></h2>
+      <p class="aide">Chaque fiche ouverte ajoute un tampon. Visite les 40 pour devenir Grand explorateur !</p>
+      <ul class="tampons">${DESTINATIONS.map((d, i) => {
+        const ok = etat.tampons.includes(d.id);
+        return `<li class="${ok ? 'tamponne' : ''}" style="--c:${REGIONS[d.region].couleur};--r:${(i * 37 % 15) - 7}deg">${ok ? `<button data-fiche="${d.id}" title="${esc(d.nom)}">${drapeau(d.iso)}<small>${esc(d.nom)}</small></button>` : '<span>?</span>'}</li>`;
+      }).join('')}</ul>
+      ${etat.tampons.length >= 40 ? '<p class="bravo">🏆 Grand explorateur : tu as fait le tour du monde de Glou !</p>' : ''}
+    </div>`;
+  if (!valise.open) valise.showModal();
+}
+valise.addEventListener('click', ev => {
+  if (ev.target === valise || ev.target.closest('[data-fermer-valise]')) return valise.close();
+  if (ev.target.closest('[data-tout-comparer]')) {
+    etat.comparer = etat.valise.map(id => evaluer(parId[id])).sort((a, b) => b.score - a.score).slice(0, 3).map(e => e.d.id);
+    sauver(); valise.close(); rendreComparateur(); $('#comparer').scrollIntoView({ behavior: 'smooth' });
+  }
+});
+
+// ---------- Compteurs, toasts ----------
+function majCompteurs() {
+  $('[data-nb-valise]').textContent = etat.valise.length;
+  $('[data-nb-tampons]').textContent = etat.tampons.length;
+}
+let minuteToast;
+function toast(t) {
+  const el = $('[data-toast]'); el.textContent = t; el.classList.add('visible');
+  clearTimeout(minuteToast); minuteToast = setTimeout(() => el.classList.remove('visible'), 2600);
+}
+
+function toutRendre() {
+  sauver(); rendreProfil(); rendreClassement(); rendrePalmares(); rendreComparateur(); majCompteurs();
+}
+function rafraichirResultats() { sauver(); rendreValeurs(); rendreClassement(); rendrePalmares(); rendreComparateur(); }
+
+// ---------- Événements ----------
+document.addEventListener('click', ev => {
+  const t = ev.target;
+  const pp = t.closest('[data-passeport]');
+  if (pp) {
+    const p = PASSEPORTS.find(x => x.id === pp.dataset.passeport);
+    etat.passeport = p.id; etat.depart = p.depart; etat.devise = p.devise;
+    toutRendre();
+    const sansVisa = DESTINATIONS.filter(d => ['L', 'A'].includes(visaPour(d.id, p.id).code)).length;
+    glou?.dire(`Avec un passeport ${p.nom}, ${sansVisa} destinations sur 40 t’ouvrent leurs portes sans visa à demander.`, { humeur: 'salue' });
+    return;
+  }
+  const it = t.closest('[data-interet]');
+  if (it) { const id = it.dataset.interet; etat.interets = etat.interets.includes(id) ? etat.interets.filter(x => x !== id) : [...etat.interets, id]; rendreProfil(); rafraichirResultats(); return; }
+  const fl = t.closest('[data-filtre]');
+  if (fl) { const id = fl.dataset.filtre; etat.filtres = etat.filtres.includes(id) ? etat.filtres.filter(x => x !== id) : [...etat.filtres, id]; rendreProfil(); rafraichirResultats(); return; }
+  const fi = t.closest('[data-fiche]');
+  if (fi) { if (valise.open) valise.close(); ouvrirFiche(fi.dataset.fiche); return; }
+  const va = t.closest('[data-valise]');
+  if (va) {
+    const id = va.dataset.valise, d = parId[id];
+    const avait = etat.valise.includes(id);
+    etat.valise = avait ? etat.valise.filter(x => x !== id) : [...etat.valise, id];
+    sauver(); majCompteurs(); rendreClassement();
+    toast(avait ? `${d.nom} sort de ta valise.` : `❤️ ${d.nom} est dans ta valise !`);
+    if (fiche.open) { va.classList.toggle('actif', !avait); va.textContent = avait ? '♡' : '❤️'; }
+    if (valise.open) ouvrirValise();
+    return;
+  }
+  const co = t.closest('[data-comparer]');
+  if (co) {
+    const id = co.dataset.comparer, d = parId[id];
+    if (etat.comparer.includes(id)) { etat.comparer = etat.comparer.filter(x => x !== id); toast(`${d.nom} retiré du comparateur.`); }
+    else {
+      if (etat.comparer.length >= 3) { const sorti = etat.comparer.shift(); toast(`Maximum 3 : ${parId[sorti].nom} laisse sa place à ${d.nom}.`); }
+      else toast(`⇄ ${d.nom} ajouté au comparateur.`);
+      etat.comparer.push(id);
+    }
+    sauver(); rendreClassement(); rendreComparateur();
+    if (fiche.open) co.classList.toggle('actif', etat.comparer.includes(id));
+    return;
+  }
+  const pa = t.closest('[data-partager]');
+  if (pa) {
+    const url = location.href.split('#')[0] + '#fiche=' + pa.dataset.partager;
+    navigator.clipboard?.writeText(url).then(() => toast('🔗 Lien copié : tu peux le partager !'), () => toast(url));
+    return;
+  }
+  const on = t.closest('[data-onglet]');
+  if (on) { ongletActif = on.dataset.onglet; rendrePalmares(); return; }
+  if (t.closest('[data-voir-plus]')) { combien += 12; rendreClassement(); return; }
+  if (t.closest('[data-ouvrir-quiz]')) { ouvrirQuiz(); return; }
+  if (t.closest('[data-ouvrir-valise]')) { ouvrirValise(); return; }
+  if (t.closest('[data-surprise]')) { surprise(); return; }
+});
+$('[data-depart]').addEventListener('change', ev => { etat.depart = ev.target.value; rafraichirResultats(); });
+$('[data-devise]').addEventListener('change', ev => { etat.devise = ev.target.value; rafraichirResultats(); });
+$('[data-mois]').addEventListener('change', ev => { etat.mois = Number(ev.target.value); rafraichirResultats(); });
+$('[data-jours]').addEventListener('input', ev => { etat.jours = Number(ev.target.value); rafraichirResultats(); });
+$('[data-budget]').addEventListener('input', ev => { etat.budget = Number(ev.target.value); rafraichirResultats(); });
+
+function surprise() {
+  const top = classement().filter(e => e.visible).slice(0, 12);
+  const e = top[Math.floor(Math.random() * top.length)] || evaluer(DESTINATIONS[Math.floor(Math.random() * DESTINATIONS.length)]);
+  ouvrirFiche(e.d.id);
+}
+
+// ---------- Glou ----------
+let glou = null;
+$('[data-glou-hero]').innerHTML = svgGlou();
+$('[data-glou-mini]').innerHTML = svgGlou();
+const zone = $('[data-glou]');
+glou = new Mascotte(zone);
+setTimeout(() => {
+  glou.montrer();
+  const revenu = etat.tampons.length > 0;
+  glou.dire(revenu
+    ? `Re-salut ! Ton passeport de rêve a déjà ${etat.tampons.length} tampon${etat.tampons.length > 1 ? 's' : ''}. On continue l’exploration ?`
+    : 'Salut, moi c’est Glou ! Dis-moi ce qui te fait rêver et je te trouve la destination parfaite.',
+  { actions: [{ label: '🎲 Le quiz', fn: ouvrirQuiz }, { label: '✨ Surprends-moi', fn: surprise }] });
+}, 900);
+zone.addEventListener('click', ev => {
+  if (!ev.target.closest('.glou-corps')) return;
+  const idees = [
+    () => glou.dire('Qu’est-ce qu’on fait ?', { actions: [{ label: '🎲 Le quiz', fn: ouvrirQuiz }, { label: '✨ Surprise', fn: surprise }, { label: '🧳 Ma valise', fn: ouvrirValise }] }),
+    () => { const d = DESTINATIONS[Math.floor(Math.random() * 40)]; glou.dire(`Le savais-tu ? ${drapeau(d.iso)} ${d.nom} : ${d.astuces[0]}`, { actions: [{ label: 'Voir la fiche', fn: () => ouvrirFiche(d.id) }] }); },
+    () => { const d = DESTINATIONS.filter(x => x.mot)[Math.floor(Math.random() * DESTINATIONS.filter(x => x.mot).length)]; glou.dire(`Petit mot du jour : « ${d.mot[0]} » (${d.mot[1]}), ${drapeau(d.iso)} ${d.nom}.`, { humeur: 'saute' }); },
+  ];
+  idees[Math.floor(Math.random() * idees.length)]();
+});
+
+// ---------- Données en direct ----------
+function majDirect() {
+  const bouts = [];
+  if (live.rates) {
+    const c = etat.devise === 'USD' ? 'EUR' : etat.devise;
+    bouts.push(`💱 1 USD = ${new Intl.NumberFormat('fr-CA', { maximumFractionDigits: c === 'VND' ? 0 : 2 }).format(live.rates[c])} ${c}`);
+  }
+  if (live.meteoQuand) bouts.push(`🌦️ météo de ${new Date(live.meteoQuand).toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' })}`);
+  const nbPhotos = Object.values(live.photos).filter(p => p.img).length;
+  if (nbPhotos) bouts.push(`📸 ${nbPhotos} photos Wikipédia`);
+  if (Object.keys(live.pays).length) bouts.push(`🌐 ${Object.keys(live.pays).length} fiches pays`);
+  const el = $('[data-direct]');
+  el.innerHTML = (bouts.length ? `<span class="point-direct"></span> En direct · ${bouts.join(' · ')}` : '')
+    + (live.erreurs.length ? ` <span class="hors-ligne">⚠️ ${live.erreurs.join(', ')} indisponible${live.erreurs.length > 1 ? 's' : ''} : valeurs de secours.</span>` : '');
+}
+
+function chargerEnDirect() {
+  src.taux().then(({ valeur }) => { live.rates = valeur.rates; live.ratesMaj = valeur.maj; rafraichirResultats(); majDirect(); })
+    .catch(() => { live.erreurs.push('taux de change'); majDirect(); });
+  src.photos(DESTINATIONS.map(d => d.photo)).then(({ valeur }) => { live.photos = valeur; rendreClassement(); rendrePalmares(); rendreComparateur(); majDirect(); })
+    .catch(() => { live.erreurs.push('photos'); majDirect(); });
+  src.meteoToutes(DESTINATIONS).then(({ valeur, quand }) => { live.meteo = valeur; live.meteoQuand = quand; rendreClassement(); rendrePalmares(); rendreComparateur(); majDirect(); })
+    .catch(() => { live.erreurs.push('météo'); majDirect(); });
+  src.pays(DESTINATIONS.map(d => d.iso)).then(({ valeur }) => { live.pays = valeur; majDirect(); if (fiche.open && ficheCourante) ouvrirFiche(ficheCourante, { historique: false, garderDefilement: true }); })
+    .catch(() => { live.erreurs.push('fiches pays'); majDirect(); });
+}
+
+// ---------- Démarrage ----------
+rendreLexique();
+toutRendre();
+chargerEnDirect();
+const ouvrirDepuisAdresse = () => { const m = location.hash.match(/^#fiche=([a-z]+)/); if (m && parId[m[1]]) ouvrirFiche(m[1], { historique: false }); };
+ouvrirDepuisAdresse();
+addEventListener('hashchange', ouvrirDepuisAdresse);
