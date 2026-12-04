@@ -1,4 +1,5 @@
-import { DESTINATIONS, INTERETS, REGIONS, DEPARTS, PASSEPORTS, DEVISES, STATUTS_VISA, visaPour, MOIS, VIGILANCE } from './donnees.js';
+import { DESTINATIONS, INTERETS, REGIONS, DEPARTS, PASSEPORTS, DEVISES, STATUTS_VISA, visaPour, MOIS, VIGILANCE, EAU } from './donnees.js';
+const NB = DESTINATIONS.length;
 import * as src from './sources.js';
 import { Mascotte, svgGlou } from './mascotte.js';
 
@@ -60,7 +61,7 @@ function evaluer(d) {
   const vol = trajet(d);
   const s = {};
   const idx = etat.interets.map(id => INTERETS.findIndex(i => i.id === id));
-  s.interets = idx.length ? idx.reduce((a, i) => a + d.int[i], 0) / idx.length / 5 : d.int.reduce((a, b) => a + b, 0) / 40;
+  s.interets = idx.length ? idx.reduce((a, i) => a + d.int[i], 0) / idx.length / 5 : d.int.reduce((a, b) => a + b, 0) / (d.int.length * 5);
   const [r, c] = d.budget, B = etat.budget;
   s.budget = B >= c ? 1 : B >= r ? .65 + .35 * (B - r) / (c - r) : .65 * Math.pow(B / r, 2.2);
   const m = d.mois[etat.mois];
@@ -235,6 +236,8 @@ function rendreComparateur() {
     ...INTERETS.map((it, i) => [`${it.emoji} ${it.label}`, es.map(e => `<span class="etoiles-note" aria-label="${e.d.int[i]} sur 5">${'★'.repeat(e.d.int[i])}<span>${'★'.repeat(5 - e.d.int[i])}</span></span>`), meilleur(e => e.d.int[i])]),
     ['Vigilance', es.map(e => `<span class="pill ${VIGILANCE[e.d.vig].classe}">${VIGILANCE[e.d.vig].label}</span>`), meilleur(e => e.d.vig, false)],
     ['Français', es.map(e => ['Peu parlé', 'Très répandu', 'Langue officielle'][e.d.fr]), meilleur(e => e.d.fr)],
+    ['Eau du robinet', es.map(e => `${EAU[e.d.eau].emoji} ${EAU[e.d.eau].label}`), meilleur(e => ({ oui: 2, selon: 1, non: 0 })[e.d.eau])],
+    ['Urgences', es.map(e => esc(e.d.urgence)), es.map(() => false)],
   ];
   $('[data-comparateur]').innerHTML = `<div class="table-defile"><table class="comparer">
     <thead><tr><th></th>${es.map(e => `<th scope="col"><div class="comp-tete">${imageHtml(e.d)}<span>${drapeau(e.d.iso)} ${esc(e.d.nom)}</span>
@@ -336,6 +339,14 @@ async function ouvrirFiche(id, { historique = true, garderDefilement = false } =
         <div class="previsions" data-previsions><p class="charge">Glou regarde le ciel…</p></div>
       </section>
 
+      <section class="f-bloc f-large savoir">
+        <h3>Savoir-vivre : ce que Glou te conseille</h3>
+        <div class="faire-eviter">
+          <div class="col-faire"><h4>✅ À faire</h4><ul>${d.faire.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+          <div class="col-eviter"><h4>❌ À éviter</h4><ul>${d.eviter.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+        </div>
+      </section>
+
       <section class="f-bloc">
         <h3>Infos express</h3>
         <dl class="infos">
@@ -349,11 +360,13 @@ async function ouvrirFiche(id, { historique = true, garderDefilement = false } =
           <div><dt>Indicatif</dt><dd>${esc(info.indicatif)}</dd></div>` : '<div><dt>Fiche pays</dt><dd>en chargement ou indisponible</dd></div>'}
           <div><dt>Prises</dt><dd>Type ${esc(d.prise)}</dd></div>
           <div><dt>Pourboire</dt><dd>${esc(d.pourboire)}</dd></div>
+          <div><dt>Eau du robinet</dt><dd>${EAU[d.eau].emoji} ${EAU[d.eau].label}</dd></div>
+          <div><dt>Urgences</dt><dd>☎️ ${esc(d.urgence)}</dd></div>
         </dl>
       </section>
 
       <section class="f-bloc">
-        <h3>Culture et savoir-vivre</h3>
+        <h3>Culture et saveurs</h3>
         ${d.mot ? `<p class="mot-local"><span>Dis-le comme un local</span><strong>${esc(d.mot[0])}</strong><em>${esc(d.mot[1])}</em></p>` : ''}
         <h4>À goûter absolument</h4>
         <ul class="plats">${d.plats.map(pl => `<li><a href="https://fr.wikipedia.org/w/index.php?search=${encodeURIComponent(pl)}" target="_blank" rel="noopener">🍽️ ${esc(pl)}</a></li>`).join('')}</ul>
@@ -382,7 +395,7 @@ async function ouvrirFiche(id, { historique = true, garderDefilement = false } =
   if (!fiche.open) fiche.showModal();
   fiche.scrollTop = garderDefilement ? defilement : 0;
   if (historique) history.replaceState(null, '', '#fiche=' + id);
-  if (nouveauTampon) { glou?.manger(); glou?.dire(`Coup de tampon ! ${d.nom} entre dans ton passeport de rêve (${etat.tampons.length}/40).${d.mot ? ` Ici, on dit « ${d.mot[0]} ».` : ''}`, { humeur: 'saute' }); }
+  if (nouveauTampon) { glou?.manger(); glou?.dire(`Coup de tampon ! ${d.nom} entre dans ton passeport de rêve (${etat.tampons.length}/${NB}).${d.mot ? ` Ici, on dit « ${d.mot[0]} ».` : ''}`, { humeur: 'saute' }); }
 
   // Contenus en direct
   src.resume(d.wiki).then(r => {
@@ -492,13 +505,13 @@ function ouvrirValise() {
         <button class="icone actif" data-valise="${e.d.id}" title="Retirer">❤️</button></li>`).join('')}</ul>
         <p><button class="btn btn-choco petit" data-tout-comparer>⇄ Comparer mes 3 favoris</button></p>`
         : '<p class="vide-petit">Ta valise est vide. Clique sur 🤍 pour garder une destination.</p>'}
-      <h2>🛂 Mon passeport de rêve <small>${etat.tampons.length}/40</small></h2>
-      <p class="aide">Chaque fiche ouverte ajoute un tampon. Visite les 40 pour devenir Grand explorateur !</p>
+      <h2>🛂 Mon passeport de rêve <small>${etat.tampons.length}/${NB}</small></h2>
+      <p class="aide">Chaque fiche ouverte ajoute un tampon. Visite les ${NB} pour devenir Grand explorateur !</p>
       <ul class="tampons">${DESTINATIONS.map((d, i) => {
         const ok = etat.tampons.includes(d.id);
         return `<li class="${ok ? 'tamponne' : ''}" style="--c:${REGIONS[d.region].couleur};--r:${(i * 37 % 15) - 7}deg">${ok ? `<button data-fiche="${d.id}" title="${esc(d.nom)}">${drapeau(d.iso)}<small>${esc(d.nom)}</small></button>` : '<span>?</span>'}</li>`;
       }).join('')}</ul>
-      ${etat.tampons.length >= 40 ? '<p class="bravo">🏆 Grand explorateur : tu as fait le tour du monde de Glou !</p>' : ''}
+      ${etat.tampons.length >= NB ? '<p class="bravo">🏆 Grand explorateur : tu as fait le tour du monde de Glou !</p>' : ''}
     </div>`;
   if (!valise.open) valise.showModal();
 }
@@ -514,6 +527,7 @@ valise.addEventListener('click', ev => {
 function majCompteurs() {
   $('[data-nb-valise]').textContent = etat.valise.length;
   $('[data-nb-tampons]').textContent = etat.tampons.length;
+  $('[data-nb-total]').textContent = NB;
 }
 let minuteToast;
 function toast(t) {
@@ -535,7 +549,7 @@ document.addEventListener('click', ev => {
     etat.passeport = p.id; etat.depart = p.depart; etat.devise = p.devise;
     toutRendre();
     const sansVisa = DESTINATIONS.filter(d => ['L', 'A'].includes(visaPour(d.id, p.id).code)).length;
-    glou?.dire(`Avec un passeport ${p.nom}, ${sansVisa} destinations sur 40 t’ouvrent leurs portes sans visa à demander.`, { humeur: 'salue' });
+    glou?.dire(`Avec un passeport ${p.nom}, ${sansVisa} destinations sur ${NB} t’ouvrent leurs portes sans visa à demander.`, { humeur: 'salue' });
     return;
   }
   const it = t.closest('[data-interet]');
@@ -611,7 +625,7 @@ zone.addEventListener('click', ev => {
   if (!ev.target.closest('.glou-corps')) return;
   const idees = [
     () => glou.dire('Qu’est-ce qu’on fait ?', { actions: [{ label: '🎲 Le quiz', fn: ouvrirQuiz }, { label: '✨ Surprise', fn: surprise }, { label: '🧳 Ma valise', fn: ouvrirValise }] }),
-    () => { const d = DESTINATIONS[Math.floor(Math.random() * 40)]; glou.dire(`Le savais-tu ? ${drapeau(d.iso)} ${d.nom} : ${d.astuces[0]}`, { actions: [{ label: 'Voir la fiche', fn: () => ouvrirFiche(d.id) }] }); },
+    () => { const d = DESTINATIONS[Math.floor(Math.random() * NB)]; const conseil = Math.random() < .5 ? `✅ à faire : ${d.faire[0]}` : `❌ à éviter : ${d.eviter[0]}`; glou.dire(`Savoir-vivre ${drapeau(d.iso)} ${d.nom}, ${conseil}`, { actions: [{ label: 'Voir la fiche', fn: () => ouvrirFiche(d.id) }] }); },
     () => { const d = DESTINATIONS.filter(x => x.mot)[Math.floor(Math.random() * DESTINATIONS.filter(x => x.mot).length)]; glou.dire(`Petit mot du jour : « ${d.mot[0]} » (${d.mot[1]}), ${drapeau(d.iso)} ${d.nom}.`, { humeur: 'saute' }); },
   ];
   idees[Math.floor(Math.random() * idees.length)]();

@@ -15,10 +15,10 @@ Ou, dans l’app Claude, la configuration `glou-vadrouille` de `.claude/launch.j
 ## Ce que fait le site
 
 - **Mon profil** : passeport (Canada, France, Belgique, Suisse, États-Unis, Vietnam), ville de départ, devise, mois, durée, budget par jour, centres d’intérêt et exigences (sans visa, dans mon budget, bonne saison, moins de 8 h de vol, francophone, sans zone à éviter).
-- **Mon classement** : les 40 destinations notées en % selon intérêts (36 %), budget (20 %), saison (16 %), visa (10 %), trajet (10 %) et vigilance (8 %). Podium, photos, raisons, budget total, vol estimé, visa.
+- **Mon classement** : les 62 destinations notées en % selon intérêts (36 %), budget (20 %), saison (16 %), visa (10 %), trajet (10 %) et vigilance (8 %). Podium, photos, raisons, budget total, vol estimé, visa.
 - **Palmarès** : top 10 par thème (petit budget, plages, nature, culture, gastronomie, sans visa, parfait ce mois-ci, au plus près, chaud en ce moment, en français…).
 - **Comparateur** : jusqu’à 3 destinations côte à côte, la meilleure valeur couronnée 👑.
-- **Fiche détaillée** : résumé Wikipédia, galerie des incontournables, budget routard/confort, taux du jour, visa selon le passeport (et les 5 autres), calendrier des saisons, météo sur 7 jours, infos pays, culture, plats, conseils, liens utiles. Lien partageable : `…/#fiche=japon`.
+- **Fiche détaillée** : savoir-vivre (3 choses à faire et 3 à éviter sur place), eau du robinet, numéros d’urgence, résumé Wikipédia, galerie des incontournables, budget routard/confort, taux du jour, visa selon le passeport (et les 5 autres), calendrier des saisons, météo sur 7 jours, infos pays, culture, plats, conseils, liens utiles. Lien partageable : `…/#fiche=japon`.
 - **Quiz de Glou** (6 questions) qui règle le profil, **Surprends-moi**, **Ma valise** (favoris) et **passeport de rêve** (un tampon par fiche ouverte).
 - **Petit lexique** pour apprendre : visa, autorisation électronique, Schengen, saisons, prises, assurance, pourboire.
 
@@ -30,18 +30,19 @@ Ou, dans l’app Claude, la configuration `glou-vadrouille` de `.claude/launch.j
 | Capitale, langues, monnaie, indicatif | base ouverte mledoze/countries (jsDelivr) | en direct, gardé 7 jours |
 | Météo actuelle et 7 jours | Open-Meteo | en direct, gardé 1 à 3 h |
 | Taux de change | ExchangeRate-API (accès libre) | en direct, gardé 6 h |
-| Budgets, saisons, intérêts, visas, conseils | `donnees.js` (rédigé) | à la main |
+| Budgets, saisons, intérêts, visas, conseils | `donnees.js` et `donnees-plus.js` (rédigés) | à la main |
+| À faire / à éviter, eau, urgences | `savoir-vivre.js` (40 premières) et `donnees-plus.js` (22 ajoutées) | à la main |
 
 Aucune clé d’API n’est nécessaire. Si une source tombe, le site affiche des valeurs de secours et le signale dans le bandeau « En direct ».
 
 ## Modifier le contenu
 
-Tout est dans `donnees.js` :
-- **Ajouter une destination** : copier un bloc de `DESTINATIONS`, puis ajouter sa ligne dans `VISAS` (6 lettres, une par passeport dans l’ordre CA, FR, BE, CH, US, VN).
+Les 40 premières destinations sont dans `donnees.js` (savoir-vivre dans `savoir-vivre.js`) ; les 22 suivantes, choisies parmi les pays les plus visités, sont dans `donnees-plus.js`.
+- **Ajouter une destination** : copier un bloc de `DESTINATIONS_PLUS` (avec `faire`, `eviter`, `eau`, `urgence`), puis ajouter sa ligne dans `VISAS_PLUS` (6 lettres, une par passeport dans l’ordre CA, FR, BE, CH, US, VN).
 - **Photos** : `photo` et `lieux` sont des titres exacts d’articles de Wikipédia en français.
 - **Visas** : H chez toi, L sans visa, A autorisation électronique, R visa à l’arrivée, E e-visa, V visa, ? à vérifier.
 
 ## À vérifier avant la mise en ligne
 
-- Les règles de visa et les niveaux de vigilance sont un résumé indicatif (décembre 2026) : relire, surtout ETIAS (Schengen), Corée (K-ETA), Inde (Canadiens), Turquie et Vietnam. Chaque fiche renvoie au site officiel du passeport choisi.
+- Les règles de visa et les niveaux de vigilance sont un résumé indicatif (décembre 2026) : relire, surtout ETIAS (Schengen), Corée (K-ETA), Inde (Canadiens), Turquie, Vietnam, Chine (Canadiens) et Arabie saoudite. Chaque fiche renvoie au site officiel du passeport choisi.
 - Le prix du vol est un ordre de grandeur calculé selon la distance.

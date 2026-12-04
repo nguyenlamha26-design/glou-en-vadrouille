@@ -40,7 +40,7 @@ export function taux() {
 export function pays(codes) {
   const L = new Intl.DisplayNames(['fr'], { type: 'language' }), M = new Intl.DisplayNames(['fr'], { type: 'currency' });
   const fr = (f, c, secours) => { try { return f.of(c) || secours; } catch { return secours; } };
-  return avecCache('pays-fr', 7 * 24 * HEURE, async () => {
+  return avecCache('pays-fr:' + codes.length, 7 * 24 * HEURE, async () => {
     const champs = 'cca2,capital,population,languages,currencies,timezones,car,idd,translations';
     // L'API restcountries.com redirige désormais sans en-tête CORS (inutilisable depuis un navigateur) :
     // on lit la base ouverte mledoze/countries (la même source), servie par jsDelivr.
@@ -102,7 +102,7 @@ export async function resume(titre) {
 
 // Météo actuelle de toutes les destinations en une requête : [{ t, code, jour }]
 export function meteoToutes(dests) {
-  return avecCache('meteo-toutes', HEURE, async () => {
+  return avecCache('meteo-toutes:' + dests.length, HEURE, async () => {
     const lat = dests.map(d => d.lat).join(','), lon = dests.map(d => d.lon).join(',');
     const d = await json(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&timezone=auto`);
     const liste = Array.isArray(d) ? d : [d];

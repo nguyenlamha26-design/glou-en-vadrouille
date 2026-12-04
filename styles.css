@@ -421,3 +421,17 @@ table.budget { width: 100%; border-collapse: collapse; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Savoir-vivre : à faire / à éviter ---------- */
+.faire-eviter { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.faire-eviter > div { border-radius: 18px; padding: 14px 18px; }
+.faire-eviter h4 { margin: 0 0 8px; font-family: var(--display); font-size: 1.15rem; }
+.faire-eviter ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.faire-eviter li { position: relative; padding-left: 24px; font-size: .93rem; }
+.col-faire { background: #eef7f1; }
+.col-faire h4 { color: #1f6b43; }
+.col-faire li::before { content: '✓'; position: absolute; left: 2px; color: #1f6b43; font-weight: 800; }
+.col-eviter { background: #fdeceb; }
+.col-eviter h4 { color: #9b2c22; }
+.col-eviter li::before { content: '✕'; position: absolute; left: 2px; color: #9b2c22; font-weight: 800; }
+@media (max-width: 700px) { .faire-eviter { grid-template-columns: 1fr; } }

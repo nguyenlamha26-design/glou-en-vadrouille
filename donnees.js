@@ -1,3 +1,6 @@
+import { DESTINATIONS_PLUS, VISAS_PLUS } from './donnees-plus.js';
+import { SAVOIR_VIVRE } from './savoir-vivre.js';
+
 // Glou en vadrouille : toutes les données écrites à la main (le reste arrive en direct, voir sources.js).
 // Budgets en dollars américains par jour et par personne (hébergement, repas, transports locaux, activités) :
 // [routard, confort]. Ils sont convertis en direct dans la devise du visiteur.
@@ -130,7 +133,7 @@ export function visaPour(destId, passId) {
   return { code, ...STATUTS_VISA[code], note };
 }
 
-export const DESTINATIONS = [
+const BASE = [
   // ---------------- Europe ----------------
   { id: 'france', nom: 'France', iso: 'FR', region: 'europe', ville: 'Paris', lat: 48.8566, lon: 2.3522,
     photo: 'Mont-Saint-Michel', lieux: ['Paris', 'Château de Chambord', 'Gorges du Verdon'], wiki: 'France', slugCA: 'france', slugFR: null,
@@ -379,6 +382,16 @@ export const DESTINATIONS = [
     plats: ['Bandeja paisa', 'Arepas', 'Ajiaco'], mot: ['¡Qué chévere!', 'Super !'], pourboire: '10 % proposé sur l’addition.', prise: 'A, B',
     astuces: ['« No dar papaya » : n’exhibez pas vos objets de valeur.', 'Medellín, « ville de l’éternel printemps », a environ 24 °C toute l’année.'] },
 ];
+
+// 40 destinations de départ + 22 pays parmi les plus visités, avec leur savoir-vivre.
+export const DESTINATIONS = [...BASE.map(d => ({ ...d, ...SAVOIR_VIVRE[d.id] })), ...DESTINATIONS_PLUS];
+Object.assign(VISAS, VISAS_PLUS);
+
+export const EAU = {
+  oui: { label: 'Potable', emoji: '🚰' },
+  selon: { label: 'Selon la ville', emoji: '⚠️' },
+  non: { label: 'Eau en bouteille', emoji: '🧴' },
+};
 
 export const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const VIGILANCE = {
