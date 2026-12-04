@@ -528,6 +528,8 @@ function majCompteurs() {
   $('[data-nb-valise]').textContent = etat.valise.length;
   $('[data-nb-tampons]').textContent = etat.tampons.length;
   $('[data-nb-total]').textContent = NB;
+  $$('[data-nb-dest]').forEach(el => { el.textContent = NB; });
+  $$('[data-nb-conseils]').forEach(el => { el.textContent = Math.floor(DESTINATIONS.reduce((a, d) => a + d.faire.length + d.eviter.length, 0) / 10) * 10 + '+'; });
 }
 let minuteToast;
 function toast(t) {

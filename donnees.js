@@ -1,4 +1,5 @@
 import { DESTINATIONS_PLUS, VISAS_PLUS } from './donnees-plus.js';
+import { DESTINATIONS_PLUS2, VISAS_PLUS2 } from './donnees-plus2.js';
 import { SAVOIR_VIVRE } from './savoir-vivre.js';
 
 // Glou en vadrouille : toutes les données écrites à la main (le reste arrive en direct, voir sources.js).
@@ -383,9 +384,9 @@ const BASE = [
     astuces: ['« No dar papaya » : n’exhibez pas vos objets de valeur.', 'Medellín, « ville de l’éternel printemps », a environ 24 °C toute l’année.'] },
 ];
 
-// 40 destinations de départ + 22 pays parmi les plus visités, avec leur savoir-vivre.
-export const DESTINATIONS = [...BASE.map(d => ({ ...d, ...SAVOIR_VIVRE[d.id] })), ...DESTINATIONS_PLUS];
-Object.assign(VISAS, VISAS_PLUS);
+// 40 destinations de départ + 42 pays parmi les plus visités (donnees-plus.js et donnees-plus2.js), avec leur savoir-vivre.
+export const DESTINATIONS = [...BASE.map(d => ({ ...d, ...SAVOIR_VIVRE[d.id] })), ...DESTINATIONS_PLUS, ...DESTINATIONS_PLUS2];
+Object.assign(VISAS, VISAS_PLUS, VISAS_PLUS2);
 
 export const EAU = {
   oui: { label: 'Potable', emoji: '🚰' },
