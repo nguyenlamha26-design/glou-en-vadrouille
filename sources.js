@@ -5,6 +5,8 @@
 //  - Open-Meteo : météo actuelle et prévisions     https://open-meteo.com
 //  - ExchangeRate-API (open access) : taux du jour https://www.exchangerate-api.com
 
+import { LANGUE, L } from './langue.js';
+
 const HEURE = 3600e3;
 
 async function avecCache(cle, dureeMs, charger) {
@@ -38,9 +40,9 @@ export function taux() {
 
 // Fiches pays : { FR: { capitale, population, langues, monnaies:[{code,nom,symbole}], fuseaux, conduite, indicatif } }
 export function pays(codes) {
-  const L = new Intl.DisplayNames(['fr'], { type: 'language' }), M = new Intl.DisplayNames(['fr'], { type: 'currency' });
+  const Lg = new Intl.DisplayNames([LANGUE], { type: 'language' }), M = new Intl.DisplayNames([LANGUE], { type: 'currency' });
   const fr = (f, c, secours) => { try { return f.of(c) || secours; } catch { return secours; } };
-  return avecCache('pays-fr:' + codes.length, 7 * 24 * HEURE, async () => {
+  return avecCache(`pays-${LANGUE}:` + codes.length, 7 * 24 * HEURE, async () => {
     const champs = 'cca2,capital,population,languages,currencies,timezones,car,idd,translations';
     // L'API restcountries.com redirige désormais sans en-tête CORS (inutilisable depuis un navigateur) :
     // on lit la base ouverte mledoze/countries (la même source), servie par jsDelivr.
@@ -53,7 +55,7 @@ export function pays(codes) {
         nomFr: p.translations?.fra?.common,
         capitale: (p.capital || []).join(', '),
         population: p.population,
-        langues: Object.entries(p.languages || {}).map(([c, n]) => fr(L, c, n)),
+        langues: Object.entries(p.languages || {}).map(([c, n]) => fr(Lg, c, n)),
         monnaies: Object.entries(p.currencies || {}).map(([code, m]) => ({ code, nom: fr(M, code, m.name), symbole: m.symbol })),
         fuseaux: p.timezones || [],
         conduite: p.car?.side,
@@ -88,14 +90,31 @@ export function photos(titres) {
 }
 
 // Résumé d'un article : { titre, texte, img, url }
+// Les titres sont ceux de Wikipédia en français. En anglais ou en vietnamien, on suit le lien interlangue
+// vers l'article équivalent ; s'il n'existe pas, on garde le résumé français.
+async function resumeSur(wiki, titre) {
+  const d = await json(`https://${wiki}.wikipedia.org/api/rest_v1/page/summary/` + encodeURIComponent(titre.replace(/ /g, '_')));
+  return {
+    titre: d.title, texte: d.extract || '', langue: wiki,
+    img: d.thumbnail?.source || null,
+    url: d.content_urls?.desktop?.page || `https://${wiki}.wikipedia.org/wiki/` + encodeURIComponent(titre),
+  };
+}
+export async function titreTraduit(titre) {
+  if (LANGUE === 'fr') return titre;
+  const { valeur } = await avecCache(`lien-${LANGUE}:` + titre, 14 * 24 * HEURE, async () => {
+    const d = await json(`https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=langlinks&lllang=${LANGUE}&titles=` + encodeURIComponent(titre));
+    const p = Object.values(d.query?.pages || {})[0];
+    return p?.langlinks?.[0]?.['*'] || null;
+  });
+  return valeur;
+}
 export async function resume(titre) {
-  const { valeur } = await avecCache('resume2:' + titre, 3 * 24 * HEURE, async () => {
-    const d = await json('https://fr.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(titre.replace(/ /g, '_')));
-    return {
-      titre: d.title, texte: d.extract || '',
-      img: d.thumbnail?.source || null,
-      url: d.content_urls?.desktop?.page || 'https://fr.wikipedia.org/wiki/' + encodeURIComponent(titre),
-    };
+  const { valeur } = await avecCache(`resume3-${LANGUE}:` + titre, 3 * 24 * HEURE, async () => {
+    if (LANGUE !== 'fr') {
+      try { const t = await titreTraduit(titre); if (t) return await resumeSur(LANGUE, t); } catch { /* on retombe sur le français */ }
+    }
+    return resumeSur('fr', titre);
   });
   return valeur;
 }
@@ -129,14 +148,14 @@ export async function meteo7(d) {
 
 // Codes météo de l'OMM (utilisés par Open-Meteo)
 export function temps(code) {
-  if (code === 0) return ['☀️', 'Ciel dégagé'];
-  if (code <= 2) return ['🌤️', 'Peu nuageux'];
-  if (code === 3) return ['☁️', 'Couvert'];
-  if (code <= 48) return ['🌫️', 'Brouillard'];
-  if (code <= 57) return ['🌦️', 'Bruine'];
-  if (code <= 67) return ['🌧️', 'Pluie'];
-  if (code <= 77) return ['❄️', 'Neige'];
-  if (code <= 82) return ['🌦️', 'Averses'];
-  if (code <= 86) return ['🌨️', 'Averses de neige'];
-  return ['⛈️', 'Orages'];
+  if (code === 0) return ['☀️', L('Ciel dégagé', 'Clear sky', 'Trời quang')];
+  if (code <= 2) return ['🌤️', L('Peu nuageux', 'Partly cloudy', 'Ít mây')];
+  if (code === 3) return ['☁️', L('Couvert', 'Overcast', 'Nhiều mây')];
+  if (code <= 48) return ['🌫️', L('Brouillard', 'Fog', 'Sương mù')];
+  if (code <= 57) return ['🌦️', L('Bruine', 'Drizzle', 'Mưa phùn')];
+  if (code <= 67) return ['🌧️', L('Pluie', 'Rain', 'Mưa')];
+  if (code <= 77) return ['❄️', L('Neige', 'Snow', 'Tuyết')];
+  if (code <= 82) return ['🌦️', L('Averses', 'Showers', 'Mưa rào')];
+  if (code <= 86) return ['🌨️', L('Averses de neige', 'Snow showers', 'Mưa tuyết')];
+  return ['⛈️', L('Orages', 'Thunderstorms', 'Dông')];
 }

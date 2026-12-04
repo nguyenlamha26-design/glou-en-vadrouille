@@ -1,6 +1,10 @@
 import { DESTINATIONS_PLUS, VISAS_PLUS } from './donnees-plus.js';
 import { DESTINATIONS_PLUS2, VISAS_PLUS2 } from './donnees-plus2.js';
 import { SAVOIR_VIVRE } from './savoir-vivre.js';
+import { LANGUE, L } from './langue.js';
+
+// Traductions (anglais, vietnamien) des fiches et des notes de visa : traductions/en.js et traductions/vi.js.
+const TRAD = LANGUE === 'fr' ? null : await import(`./traductions/${LANGUE}.js`);
 
 // Glou en vadrouille : toutes les données écrites à la main (le reste arrive en direct, voir sources.js).
 // Budgets en dollars américains par jour et par personne (hébergement, repas, transports locaux, activités) :
@@ -12,76 +16,85 @@ import { SAVOIR_VIVRE } from './savoir-vivre.js';
 // photo et lieux : titres d'articles de Wikipédia en français (photos et résumés chargés en direct).
 
 export const INTERETS = [
-  { id: 'plage', label: 'Plages', emoji: '🏖️' },
-  { id: 'nature', label: 'Nature et rando', emoji: '🏔️' },
-  { id: 'culture', label: 'Culture et histoire', emoji: '🏛️' },
-  { id: 'gastro', label: 'Gastronomie', emoji: '🍜' },
-  { id: 'aventure', label: 'Aventure', emoji: '🧗' },
-  { id: 'ville', label: 'Villes et sorties', emoji: '🌆' },
-  { id: 'famille', label: 'En famille', emoji: '👨‍👩‍👧' },
-  { id: 'detente', label: 'Détente', emoji: '🧘' },
+  { id: 'plage', label: L('Plages', 'Beaches', 'Biển'), emoji: '🏖️' },
+  { id: 'nature', label: L('Nature et rando', 'Nature & hiking', 'Thiên nhiên & leo núi'), emoji: '🏔️' },
+  { id: 'culture', label: L('Culture et histoire', 'Culture & history', 'Văn hóa & lịch sử'), emoji: '🏛️' },
+  { id: 'gastro', label: L('Gastronomie', 'Food', 'Ẩm thực'), emoji: '🍜' },
+  { id: 'aventure', label: L('Aventure', 'Adventure', 'Phiêu lưu'), emoji: '🧗' },
+  { id: 'ville', label: L('Villes et sorties', 'Cities & nightlife', 'Thành phố & vui chơi'), emoji: '🌆' },
+  { id: 'famille', label: L('En famille', 'Family', 'Gia đình'), emoji: '👨‍👩‍👧' },
+  { id: 'detente', label: L('Détente', 'Relaxation', 'Thư giãn'), emoji: '🧘' },
 ];
 
 export const REGIONS = {
-  europe: { nom: 'Europe', couleur: '#6E9BE8' },
-  afrique: { nom: 'Afrique et Moyen-Orient', couleur: '#E8843A' },
-  asie: { nom: 'Asie et Océanie', couleur: '#F0607E' },
-  ameriques: { nom: 'Amériques', couleur: '#4FB286' },
+  europe: { nom: L('Europe', 'Europe', 'Châu Âu'), couleur: '#6E9BE8' },
+  afrique: { nom: L('Afrique et Moyen-Orient', 'Africa & Middle East', 'Châu Phi & Trung Đông'), couleur: '#E8843A' },
+  asie: { nom: L('Asie et Océanie', 'Asia & Oceania', 'Châu Á & Châu Đại Dương'), couleur: '#F0607E' },
+  ameriques: { nom: L('Amériques', 'Americas', 'Châu Mỹ'), couleur: '#4FB286' },
 };
 
 export const DEPARTS = {
-  montreal: { nom: 'Montréal', lat: 45.5017, lon: -73.5673 },
-  quebec: { nom: 'Québec', lat: 46.8139, lon: -71.208 },
+  montreal: { nom: L('Montréal', 'Montreal', 'Montréal'), lat: 45.5017, lon: -73.5673 },
+  quebec: { nom: L('Québec', 'Quebec City', 'Thành phố Québec'), lat: 46.8139, lon: -71.208 },
   toronto: { nom: 'Toronto', lat: 43.6532, lon: -79.3832 },
   vancouver: { nom: 'Vancouver', lat: 49.2827, lon: -123.1207 },
   paris: { nom: 'Paris', lat: 48.8566, lon: 2.3522 },
   lyon: { nom: 'Lyon', lat: 45.764, lon: 4.8357 },
-  bruxelles: { nom: 'Bruxelles', lat: 50.8503, lon: 4.3517 },
-  geneve: { nom: 'Genève', lat: 46.2044, lon: 6.1432 },
+  bruxelles: { nom: L('Bruxelles', 'Brussels', 'Bruxelles'), lat: 50.8503, lon: 4.3517 },
+  geneve: { nom: L('Genève', 'Geneva', 'Genève'), lat: 46.2044, lon: 6.1432 },
   newyork: { nom: 'New York', lat: 40.7128, lon: -74.006 },
-  hcm: { nom: 'Hô Chi Minh-Ville', lat: 10.8231, lon: 106.6297 },
-  hanoi: { nom: 'Hanoï', lat: 21.0278, lon: 105.8342 },
+  hcm: { nom: L('Hô Chi Minh-Ville', 'Ho Chi Minh City', 'TP. Hồ Chí Minh'), lat: 10.8231, lon: 106.6297 },
+  hanoi: { nom: L('Hanoï', 'Hanoi', 'Hà Nội'), lat: 21.0278, lon: 105.8342 },
 };
 
 // Ordre des passeports = ordre des lettres dans VISAS.
 export const PASSEPORTS = [
-  { id: 'CA', nom: 'Canada', drapeau: '🇨🇦', devise: 'CAD', depart: 'montreal', chez: 'canada',
-    lien: d => d.slugCA ? `https://travel.gc.ca/destinations/${d.slugCA}` : 'https://voyage.gc.ca/', source: 'Voyage.gc.ca (gouvernement du Canada)' },
-  { id: 'FR', nom: 'France', drapeau: '🇫🇷', devise: 'EUR', depart: 'paris', chez: 'france',
+  { id: 'CA', nom: L('Canada', 'Canada', 'Canada'), drapeau: '🇨🇦', devise: 'CAD', depart: 'montreal', chez: 'canada',
+    lien: d => LANGUE === 'fr' ? (d.slugCA ? `https://voyage.gc.ca/destinations/${d.slugCA}` : 'https://voyage.gc.ca/') : (d.slugCA ? `https://travel.gc.ca/destinations/${d.slugCA}` : 'https://travel.gc.ca/'), source: L('Voyage.gc.ca (gouvernement du Canada)', 'Travel.gc.ca (Government of Canada)', 'Travel.gc.ca (Chính phủ Canada)') },
+  { id: 'FR', nom: L('France', 'France', 'Pháp'), drapeau: '🇫🇷', devise: 'EUR', depart: 'paris', chez: 'france',
     lien: d => d.slugFR ? `https://www.diplomatie.gouv.fr/fr/conseils-aux-voyageurs/conseils-par-pays-destination/${d.slugFR}/` : 'https://www.diplomatie.gouv.fr/fr/conseils-aux-voyageurs/', source: 'France Diplomatie' },
-  { id: 'BE', nom: 'Belgique', drapeau: '🇧🇪', devise: 'EUR', depart: 'bruxelles', chez: null,
-    lien: () => 'https://diplomatie.belgium.be/fr/pays', source: 'SPF Affaires étrangères (Belgique)' },
-  { id: 'CH', nom: 'Suisse', drapeau: '🇨🇭', devise: 'CHF', depart: 'geneve', chez: 'suisse',
-    lien: () => 'https://www.eda.admin.ch/eda/fr/dfae/representations-et-conseils-pour-les-voyages.html', source: 'DFAE (Suisse)' },
-  { id: 'US', nom: 'États-Unis', drapeau: '🇺🇸', devise: 'USD', depart: 'newyork', chez: 'etatsunis',
+  { id: 'BE', nom: L('Belgique', 'Belgium', 'Bỉ'), drapeau: '🇧🇪', devise: 'EUR', depart: 'bruxelles', chez: null,
+    lien: () => 'https://diplomatie.belgium.be/fr/pays', source: L('SPF Affaires étrangères (Belgique)', 'FPS Foreign Affairs (Belgium)', 'Bộ Ngoại giao Bỉ') },
+  { id: 'CH', nom: L('Suisse', 'Switzerland', 'Thụy Sĩ'), drapeau: '🇨🇭', devise: 'CHF', depart: 'geneve', chez: 'suisse',
+    lien: () => 'https://www.eda.admin.ch/eda/fr/dfae/representations-et-conseils-pour-les-voyages.html', source: L('DFAE (Suisse)', 'FDFA (Switzerland)', 'Bộ Ngoại giao Thụy Sĩ') },
+  { id: 'US', nom: L('États-Unis', 'United States', 'Hoa Kỳ'), drapeau: '🇺🇸', devise: 'USD', depart: 'newyork', chez: 'etatsunis',
     lien: () => 'https://travel.state.gov/content/travel/en/international-travel/International-Travel-Country-Information-Pages.html', source: 'U.S. Department of State' },
-  { id: 'VN', nom: 'Vietnam', drapeau: '🇻🇳', devise: 'VND', depart: 'hcm', chez: 'vietnam',
-    lien: () => 'https://lanhsuvietnam.gov.vn/', source: 'Département consulaire du Vietnam' },
+  { id: 'VN', nom: L('Vietnam', 'Vietnam', 'Việt Nam'), drapeau: '🇻🇳', devise: 'VND', depart: 'hcm', chez: 'vietnam',
+    lien: () => 'https://lanhsuvietnam.gov.vn/', source: L('Département consulaire du Vietnam', 'Consular Department of Vietnam', 'Cục Lãnh sự Việt Nam') },
 ];
 
 export const DEVISES = {
-  CAD: { nom: 'dollar canadien', secours: 1.38 },
-  EUR: { nom: 'euro', secours: 0.86 },
-  CHF: { nom: 'franc suisse', secours: 0.80 },
-  USD: { nom: 'dollar américain', secours: 1 },
-  VND: { nom: 'dong vietnamien', secours: 26000 },
+  CAD: { nom: L('dollar canadien', 'Canadian dollar', 'đô la Canada'), secours: 1.38 },
+  EUR: { nom: L('euro', 'euro', 'euro'), secours: 0.86 },
+  CHF: { nom: L('franc suisse', 'Swiss franc', 'franc Thụy Sĩ'), secours: 0.80 },
+  USD: { nom: L('dollar américain', 'US dollar', 'đô la Mỹ'), secours: 1 },
+  VND: { nom: L('dong vietnamien', 'Vietnamese dong', 'đồng Việt Nam'), secours: 26000 },
 };
 
 // H = chez toi, L = sans visa, A = autorisation électronique, R = visa à l'arrivée / e-VOA,
 // E = e-visa à demander avant le départ, V = visa à l'ambassade, ? = à vérifier.
 export const STATUTS_VISA = {
-  H: { label: 'Chez toi', emoji: '🏠', facilite: 1, classe: 'ok', texte: 'C’est ton pays : ta pièce d’identité suffit.' },
-  L: { label: 'Sans visa', emoji: '✅', facilite: 1, classe: 'ok', texte: 'Aucun visa pour un séjour touristique court. Ton passeport doit en général être valide 6 mois après le retour.' },
-  A: { label: 'Autorisation en ligne', emoji: '📲', facilite: .85, classe: 'ok', texte: 'Pas de visa, mais une autorisation électronique à demander en ligne avant le départ (rapide, quelques dollars).' },
-  R: { label: 'Visa à l’arrivée', emoji: '🛬', facilite: .7, classe: 'moyen', texte: 'Visa obtenu à l’arrivée ou en ligne juste avant (e-VOA), contre des frais.' },
-  E: { label: 'e-visa', emoji: '💻', facilite: .6, classe: 'moyen', texte: 'Visa électronique à demander en ligne avant le départ : comptez quelques jours.' },
-  V: { label: 'Visa requis', emoji: '📮', facilite: .25, classe: 'dur', texte: 'Visa à demander à l’ambassade ou au consulat avant le départ : prévoyez plusieurs semaines.' },
-  '?': { label: 'À vérifier', emoji: '❔', facilite: .5, classe: 'moyen', texte: 'Les règles changent souvent pour ce passeport : vérifiez auprès de l’ambassade avant de réserver.' },
+  H: { label: L('Chez toi', 'Home country', 'Nước của bạn'), emoji: '🏠', facilite: 1, classe: 'ok',
+    texte: L('C’est ton pays : ta pièce d’identité suffit.', 'It’s your own country: your ID is all you need.', 'Đây là nước của bạn: chỉ cần giấy tờ tùy thân.') },
+  L: { label: L('Sans visa', 'Visa-free', 'Miễn thị thực'), emoji: '✅', facilite: 1, classe: 'ok',
+    texte: L('Aucun visa pour un séjour touristique court. Ton passeport doit en général être valide 6 mois après le retour.', 'No visa needed for a short tourist stay. Your passport usually has to be valid for 6 months after your return.', 'Không cần thị thực cho chuyến du lịch ngắn ngày. Hộ chiếu thường phải còn hạn 6 tháng sau ngày về.') },
+  A: { label: L('Autorisation en ligne', 'Online authorization', 'Cấp phép trực tuyến'), emoji: '📲', facilite: .85, classe: 'ok',
+    texte: L('Pas de visa, mais une autorisation électronique à demander en ligne avant le départ (rapide, quelques dollars).', 'No visa, but an electronic travel authorization to apply for online before you leave (quick, a few dollars).', 'Không cần thị thực, nhưng phải xin giấy phép điện tử trực tuyến trước khi đi (nhanh, vài đô la).') },
+  R: { label: L('Visa à l’arrivée', 'Visa on arrival', 'Thị thực khi đến'), emoji: '🛬', facilite: .7, classe: 'moyen',
+    texte: L('Visa obtenu à l’arrivée ou en ligne juste avant (e-VOA), contre des frais.', 'Visa issued on arrival, or online just before (e-VOA), for a fee.', 'Thị thực cấp khi đến nơi hoặc trực tuyến ngay trước chuyến đi (e-VOA), có tính phí.') },
+  E: { label: L('e-visa', 'e-Visa', 'Thị thực điện tử'), emoji: '💻', facilite: .6, classe: 'moyen',
+    texte: L('Visa électronique à demander en ligne avant le départ : comptez quelques jours.', 'Electronic visa to apply for online before you leave: allow a few days.', 'Thị thực điện tử xin trực tuyến trước khi đi: cần vài ngày.') },
+  V: { label: L('Visa requis', 'Visa required', 'Cần thị thực'), emoji: '📮', facilite: .25, classe: 'dur',
+    texte: L('Visa à demander à l’ambassade ou au consulat avant le départ : prévoyez plusieurs semaines.', 'Visa to apply for at the embassy or consulate before you leave: allow several weeks.', 'Phải xin thị thực tại đại sứ quán hoặc lãnh sự quán trước khi đi: cần vài tuần.') },
+  '?': { label: L('À vérifier', 'Check first', 'Cần kiểm tra'), emoji: '❔', facilite: .5, classe: 'moyen',
+    texte: L('Les règles changent souvent pour ce passeport : vérifiez auprès de l’ambassade avant de réserver.', 'The rules change often for this passport: check with the embassy before booking.', 'Quy định với hộ chiếu này thay đổi thường xuyên: hãy hỏi đại sứ quán trước khi đặt vé.') },
 };
 
-const SCHENGEN_NORD_AM = 'Jusqu’à 90 jours sur toute période de 180 jours dans l’espace Schengen. L’autorisation en ligne ETIAS est annoncée pour fin 2026 : vérifiez avant de partir.';
-const SCHENGEN_UE = 'Libre circulation : carte d’identité ou passeport suffit.';
-const SCHENGEN_VN = 'Visa Schengen (court séjour) à demander au consulat du pays de première entrée.';
+const SCHENGEN_NORD_AM = L('Jusqu’à 90 jours sur toute période de 180 jours dans l’espace Schengen. L’autorisation en ligne ETIAS est annoncée pour fin 2026 : vérifiez avant de partir.',
+  'Up to 90 days in any 180-day period in the Schengen Area. The ETIAS online authorization is expected in late 2026: check before you go.',
+  'Tối đa 90 ngày trong mỗi 180 ngày ở khối Schengen. Giấy phép trực tuyến ETIAS dự kiến áp dụng cuối năm 2026: hãy kiểm tra trước khi đi.');
+const SCHENGEN_UE = L('Libre circulation : carte d’identité ou passeport suffit.', 'Free movement: an ID card or passport is enough.', 'Tự do đi lại: chỉ cần thẻ căn cước hoặc hộ chiếu.');
+const SCHENGEN_VN = L('Visa Schengen (court séjour) à demander au consulat du pays de première entrée.', 'Schengen visa (short stay) to apply for at the consulate of your first country of entry.', 'Xin thị thực Schengen (ngắn hạn) tại lãnh sự quán của nước nhập cảnh đầu tiên.');
 
 // Lettres dans l'ordre : CA, FR, BE, CH, US, VN. notes : précisions par passeport.
 export const VISAS = {
@@ -129,7 +142,7 @@ export function visaPour(destId, passId) {
   const [lettres, notes] = VISAS[destId];
   const i = PASSEPORTS.findIndex(p => p.id === passId);
   const code = lettres[i];
-  const n = notes === 'schengen' ? SCHENGEN : notes;
+  const n = notes === 'schengen' ? SCHENGEN : { ...notes, ...TRAD?.VISAS[destId] };
   const note = code === 'H' ? '' : (n[passId] ?? n.all ?? '');
   return { code, ...STATUTS_VISA[code], note };
 }
@@ -385,18 +398,35 @@ const BASE = [
 ];
 
 // 40 destinations de départ + 42 pays parmi les plus visités (donnees-plus.js et donnees-plus2.js), avec leur savoir-vivre.
-export const DESTINATIONS = [...BASE.map(d => ({ ...d, ...SAVOIR_VIVRE[d.id] })), ...DESTINATIONS_PLUS, ...DESTINATIONS_PLUS2];
+// En anglais ou en vietnamien, les textes de chaque fiche sont remplacés par leur traduction
+// (le mot local reste tel quel, seule sa signification est traduite).
+const traduire = d => {
+  const t = TRAD?.DEST[d.id];
+  if (!t) return { ...d, nomFr: d.nom };
+  return { ...d, ...t, nomFr: d.nom, mot: d.mot ? [d.mot[0], t.mot ?? d.mot[1]] : null };
+};
+export const DESTINATIONS = [...BASE.map(d => ({ ...d, ...SAVOIR_VIVRE[d.id] })), ...DESTINATIONS_PLUS, ...DESTINATIONS_PLUS2].map(traduire);
 Object.assign(VISAS, VISAS_PLUS, VISAS_PLUS2);
 
 export const EAU = {
-  oui: { label: 'Potable', emoji: '🚰' },
-  selon: { label: 'Selon la ville', emoji: '⚠️' },
-  non: { label: 'Eau en bouteille', emoji: '🧴' },
+  oui: { label: L('Potable', 'Safe to drink', 'Uống được'), emoji: '🚰' },
+  selon: { label: L('Selon la ville', 'Depends on the city', 'Tùy thành phố'), emoji: '⚠️' },
+  non: { label: L('Eau en bouteille', 'Bottled water only', 'Nên uống nước đóng chai'), emoji: '🧴' },
 };
 
-export const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+export const MOIS = {
+  fr: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  vi: ['tháng 1', 'tháng 2', 'tháng 3', 'tháng 4', 'tháng 5', 'tháng 6', 'tháng 7', 'tháng 8', 'tháng 9', 'tháng 10', 'tháng 11', 'tháng 12'],
+}[LANGUE];
+// Abréviations du calendrier des saisons
+export const MOIS_COURT = {
+  fr: ['jan', 'fév', 'mar', 'avr', 'mai', 'jui', 'jul', 'aoû', 'sep', 'oct', 'nov', 'déc'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  vi: ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'],
+}[LANGUE];
 export const VIGILANCE = {
-  1: { label: 'Vigilance normale', classe: 'ok' },
-  2: { label: 'Grande prudence', classe: 'moyen' },
-  3: { label: 'Certaines régions à éviter', classe: 'dur' },
+  1: { label: L('Vigilance normale', 'Normal precautions', 'Mức cảnh giác bình thường'), classe: 'ok' },
+  2: { label: L('Grande prudence', 'High degree of caution', 'Hết sức thận trọng'), classe: 'moyen' },
+  3: { label: L('Certaines régions à éviter', 'Avoid some regions', 'Tránh một số vùng'), classe: 'dur' },
 };

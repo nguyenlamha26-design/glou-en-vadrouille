@@ -1,3 +1,4 @@
+import { L } from './langue.js';
 // Glou, le p’tit glouton voyageur : mascotte SVG animée qui guide les visiteurs.
 
 let compteur = 0;
@@ -55,7 +56,7 @@ export class Mascotte {
       <div class="glou-bulle" role="status" aria-live="polite" hidden>
         <p class="glou-texte"></p><div class="glou-actions"></div>
       </div>
-      <button class="glou-corps" aria-label="Glou, la mascotte : cliquer pour lui parler">${svgGlou()}</button>
+      <button class="glou-corps" aria-label="${L('Glou, la mascotte : cliquer pour lui parler', 'Glou the mascot: click to talk', 'Linh vật Glou: bấm để trò chuyện')}">${svgGlou()}</button>
       <div class="glou-miettes" aria-hidden="true"></div>`;
     this.bulle = racine.querySelector('.glou-bulle');
     this.texteEl = racine.querySelector('.glou-texte');

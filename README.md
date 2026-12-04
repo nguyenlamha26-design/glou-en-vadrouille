@@ -14,6 +14,8 @@ Ou, dans l’app Claude, la configuration `glou-vadrouille` de `.claude/launch.j
 
 ## Ce que fait le site
 
+- **Trois langues** : français, anglais et vietnamien (boutons FR · EN · VI en haut de la page, ou `?lang=en` / `?lang=vi` dans l’adresse). Sans choix, le site suit la langue du navigateur. Les résumés et galeries Wikipédia viennent de l’article équivalent dans la langue choisie (sinon, en français).
+
 - **Mon profil** : passeport (Canada, France, Belgique, Suisse, États-Unis, Vietnam), ville de départ, devise, mois, durée, budget par jour, centres d’intérêt et exigences (sans visa, dans mon budget, bonne saison, moins de 8 h de vol, francophone, sans zone à éviter).
 - **Mon classement** : les 82 destinations notées en % selon intérêts (36 %), budget (20 %), saison (16 %), visa (10 %), trajet (10 %) et vigilance (8 %). Podium, photos, raisons, budget total, vol estimé, visa.
 - **Palmarès** : top 10 par thème (petit budget, plages, nature, culture, gastronomie, sans visa, parfait ce mois-ci, au plus près, chaud en ce moment, en français…).
@@ -31,6 +33,7 @@ Ou, dans l’app Claude, la configuration `glou-vadrouille` de `.claude/launch.j
 | Météo actuelle et 7 jours | Open-Meteo | en direct, gardé 1 à 3 h |
 | Taux de change | ExchangeRate-API (accès libre) | en direct, gardé 6 h |
 | Budgets, saisons, intérêts, visas, conseils | `donnees.js` et `donnees-plus.js` (rédigés) | à la main |
+| Traductions anglaise et vietnamienne | `langue.js`, `textes-page.js`, `traductions/` (fiches et notes de visa) | à la main |
 | À faire / à éviter, eau, urgences | `savoir-vivre.js` (40 premières), `donnees-plus.js` (22) et `donnees-plus2.js` (20) | à la main |
 
 Aucune clé d’API n’est nécessaire. Si une source tombe, le site affiche des valeurs de secours et le signale dans le bandeau « En direct ».
@@ -40,6 +43,7 @@ Aucune clé d’API n’est nécessaire. Si une source tombe, le site affiche de
 Les 40 premières destinations sont dans `donnees.js` (savoir-vivre dans `savoir-vivre.js`) ; les 42 suivantes, choisies parmi les pays les plus visités, sont dans `donnees-plus.js` (22) et `donnees-plus2.js` (20).
 - **Ajouter une destination** : copier un bloc de `DESTINATIONS_PLUS` (avec `faire`, `eviter`, `eau`, `urgence`), puis ajouter sa ligne dans `VISAS_PLUS` (6 lettres, une par passeport dans l’ordre CA, FR, BE, CH, US, VN).
 - **Photos** : `photo` et `lieux` sont des titres exacts d’articles de Wikipédia en français.
+- **Traductions** : chaque fiche a sa version dans `traductions/en-*.js` et `traductions/vi-*.js` (même identifiant), les notes de visa dans `traductions/*-visas.js`. Les textes de l’interface sont écrits avec `L('français', 'English', 'tiếng Việt')`.
 - **Visas** : H chez toi, L sans visa, A autorisation électronique, R visa à l’arrivée, E e-visa, V visa, ? à vérifier.
 
 ## À vérifier avant la mise en ligne
