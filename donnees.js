@@ -1,5 +1,6 @@
 import { DESTINATIONS_PLUS, VISAS_PLUS } from './donnees-plus.js';
 import { DESTINATIONS_PLUS2, VISAS_PLUS2 } from './donnees-plus2.js';
+import { DESTINATIONS_PLUS3, VISAS_PLUS3 } from './donnees-plus3.js';
 import { SAVOIR_VIVRE } from './savoir-vivre.js';
 import { LANGUE, L } from './langue.js';
 
@@ -397,7 +398,7 @@ const BASE = [
     astuces: ['« No dar papaya » : n’exhibez pas vos objets de valeur.', 'Medellín, « ville de l’éternel printemps », a environ 24 °C toute l’année.'] },
 ];
 
-// 40 destinations de départ + 42 pays parmi les plus visités (donnees-plus.js et donnees-plus2.js), avec leur savoir-vivre.
+// 40 destinations de départ + 72 pays parmi les plus visités (donnees-plus.js, donnees-plus2.js et donnees-plus3.js), avec leur savoir-vivre.
 // En anglais ou en vietnamien, les textes de chaque fiche sont remplacés par leur traduction
 // (le mot local reste tel quel, seule sa signification est traduite).
 const traduire = d => {
@@ -405,8 +406,8 @@ const traduire = d => {
   if (!t) return { ...d, nomFr: d.nom };
   return { ...d, ...t, nomFr: d.nom, mot: d.mot ? [d.mot[0], t.mot ?? d.mot[1]] : null };
 };
-export const DESTINATIONS = [...BASE.map(d => ({ ...d, ...SAVOIR_VIVRE[d.id] })), ...DESTINATIONS_PLUS, ...DESTINATIONS_PLUS2].map(traduire);
-Object.assign(VISAS, VISAS_PLUS, VISAS_PLUS2);
+export const DESTINATIONS = [...BASE.map(d => ({ ...d, ...SAVOIR_VIVRE[d.id] })), ...DESTINATIONS_PLUS, ...DESTINATIONS_PLUS2, ...DESTINATIONS_PLUS3].map(traduire);
+Object.assign(VISAS, VISAS_PLUS, VISAS_PLUS2, VISAS_PLUS3);
 
 export const EAU = {
   oui: { label: L('Potable', 'Safe to drink', 'Uống được'), emoji: '🚰' },
