@@ -72,7 +72,7 @@ function evaluer(d) {
   s.saison = m === 'B' ? 1 : m === 'o' ? .6 : .15;
   s.visa = v.facilite;
   s.vol = vol.h === 0 ? 1 : Math.max(.15, 1 - vol.km / 17000) * (1 - Math.min(.5, (vol.h * 2) / (etat.jours * 24) * 3));
-  s.securite = { 1: 1, 2: .82, 3: .5 }[d.vig];
+  s.securite = { 1: 1, 2: .82, 3: .5, 4: .1 }[d.vig];
   const score = Object.entries(POIDS).reduce((a, [k, w]) => a + w * s[k], 0);
   const e = { d, v, vol, s, score, match: Math.round(score * 100) };
   e.visible = etat.filtres.every(f => FILTRES.find(x => x.id === f).ok(e));
@@ -209,7 +209,7 @@ function rendrePalmares() {
   if (!themes.find(t => t.id === ongletActif)) ongletActif = themes[0].id;
   $('[data-onglets]').innerHTML = themes.map(t => `<button role="tab" class="onglet ${t.id === ongletActif ? 'actif' : ''}" aria-selected="${t.id === ongletActif}" data-onglet="${t.id}">${t.emoji} ${t.label}</button>`).join('');
   const t = themes.find(x => x.id === ongletActif);
-  const liste = classement().filter(e => !t.filtre || t.filtre(e)).sort((a, b) => t.val(b) - t.val(a)).slice(0, 10);
+  const liste = classement().filter(e => e.d.vig < 4 && (!t.filtre || t.filtre(e))).sort((a, b) => t.val(b) - t.val(a)).slice(0, 10);
   if (!liste.length) { $('[data-palmares]').innerHTML = `<p class="vide-petit">${L('Rien pour l’instant ici (les données en direct arrivent peut-être encore).', 'Nothing here yet (the live data may still be loading).', 'Chưa có gì ở đây (dữ liệu trực tiếp có thể vẫn đang tải).')}</p>`; return; }
   const vals = liste.map(t.val), max = Math.max(...vals), min = Math.min(...vals);
   $('[data-palmares]').innerHTML = `<ol class="top10">${liste.map((e, i) => {
@@ -638,9 +638,11 @@ $('[data-mois]').addEventListener('change', ev => { etat.mois = Number(ev.target
 $('[data-jours]').addEventListener('input', ev => { etat.jours = Number(ev.target.value); rafraichirResultats(); });
 $('[data-budget]').addEventListener('input', ev => { etat.budget = Number(ev.target.value); rafraichirResultats(); });
 
+// « Surprends-moi » ne propose jamais un pays où tout voyage est déconseillé.
+const SURES = DESTINATIONS.filter(d => d.vig < 4);
 function surprise() {
-  const top = classement().filter(e => e.visible).slice(0, 12);
-  const e = top[Math.floor(Math.random() * top.length)] || evaluer(DESTINATIONS[Math.floor(Math.random() * DESTINATIONS.length)]);
+  const top = classement().filter(e => e.visible && e.d.vig < 4).slice(0, 12);
+  const e = top[Math.floor(Math.random() * top.length)] || evaluer(SURES[Math.floor(Math.random() * SURES.length)]);
   ouvrirFiche(e.d.id);
 }
 

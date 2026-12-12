@@ -3,6 +3,8 @@ import { DESTINATIONS_PLUS2, VISAS_PLUS2 } from './donnees-plus2.js';
 import { DESTINATIONS_PLUS3, VISAS_PLUS3 } from './donnees-plus3.js';
 import { DESTINATIONS_PLUS4, VISAS_PLUS4 } from './donnees-plus4.js';
 import { DESTINATIONS_PLUS5, VISAS_PLUS5 } from './donnees-plus5.js';
+import { DESTINATIONS_PLUS6, VISAS_PLUS6 } from './donnees-plus6.js';
+import { DESTINATIONS_PLUS7, VISAS_PLUS7 } from './donnees-plus7.js';
 import { SAVOIR_VIVRE } from './savoir-vivre.js';
 import { LANGUE, L } from './langue.js';
 
@@ -15,7 +17,7 @@ const TRAD = LANGUE === 'fr' ? null : await import(`./traductions/${LANGUE}.js`)
 // int : notes de 1 à 5 dans l'ordre des INTERETS ci-dessous.
 // mois : 12 lettres de janvier à décembre. B = idéal, o = possible, - = à éviter.
 // fr : 2 = on y parle français, 1 = français très répandu, 0 = peu parlé.
-// vig : vigilance indicative. 1 = normale, 2 = prudence, 3 = certaines régions à éviter.
+// vig : vigilance indicative. 1 = normale, 2 = prudence, 3 = certaines régions à éviter, 4 = tout voyage déconseillé.
 // photo et lieux : titres d'articles de Wikipédia en français (photos et résumés chargés en direct).
 
 export const INTERETS = [
@@ -400,7 +402,7 @@ const BASE = [
     astuces: ['« No dar papaya » : n’exhibez pas vos objets de valeur.', 'Medellín, « ville de l’éternel printemps », a environ 24 °C toute l’année.'] },
 ];
 
-// 40 destinations de départ + 122 pays parmi les plus visités (donnees-plus.js à donnees-plus5.js), avec leur savoir-vivre.
+// 40 destinations de départ + 160 autres (donnees-plus.js à donnees-plus7.js) : les 195 pays du monde, plus 5 territoires, avec leur savoir-vivre.
 // En anglais ou en vietnamien, les textes de chaque fiche sont remplacés par leur traduction
 // (le mot local reste tel quel, seule sa signification est traduite).
 const traduire = d => {
@@ -408,8 +410,8 @@ const traduire = d => {
   if (!t) return { ...d, nomFr: d.nom };
   return { ...d, ...t, nomFr: d.nom, mot: d.mot ? [d.mot[0], t.mot ?? d.mot[1]] : null };
 };
-export const DESTINATIONS = [...BASE.map(d => ({ ...d, ...SAVOIR_VIVRE[d.id] })), ...DESTINATIONS_PLUS, ...DESTINATIONS_PLUS2, ...DESTINATIONS_PLUS3, ...DESTINATIONS_PLUS4, ...DESTINATIONS_PLUS5].map(traduire);
-Object.assign(VISAS, VISAS_PLUS, VISAS_PLUS2, VISAS_PLUS3, VISAS_PLUS4, VISAS_PLUS5);
+export const DESTINATIONS = [...BASE.map(d => ({ ...d, ...SAVOIR_VIVRE[d.id] })), ...DESTINATIONS_PLUS, ...DESTINATIONS_PLUS2, ...DESTINATIONS_PLUS3, ...DESTINATIONS_PLUS4, ...DESTINATIONS_PLUS5, ...DESTINATIONS_PLUS6, ...DESTINATIONS_PLUS7].map(traduire);
+Object.assign(VISAS, VISAS_PLUS, VISAS_PLUS2, VISAS_PLUS3, VISAS_PLUS4, VISAS_PLUS5, VISAS_PLUS6, VISAS_PLUS7);
 
 export const EAU = {
   oui: { label: L('Potable', 'Safe to drink', 'Uống được'), emoji: '🚰' },
@@ -432,4 +434,5 @@ export const VIGILANCE = {
   1: { label: L('Vigilance normale', 'Normal precautions', 'Mức cảnh giác bình thường'), classe: 'ok' },
   2: { label: L('Grande prudence', 'High degree of caution', 'Hết sức thận trọng'), classe: 'moyen' },
   3: { label: L('Certaines régions à éviter', 'Avoid some regions', 'Tránh một số vùng'), classe: 'dur' },
+  4: { label: L('Voyage déconseillé', 'Avoid all travel', 'Không nên đến'), classe: 'dur' },
 };
